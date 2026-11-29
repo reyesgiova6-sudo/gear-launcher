@@ -26,7 +26,14 @@ jobs:
         run: npm ci
 
       - name: Install NSIS
-        run: choco install nsis -y --no-progress
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10.zip' -OutFile nsis.zip -UseBasicParsing
+          Expand-Archive nsis.zip -DestinationPath C:\nsis -Force
+          $makensis = Get-ChildItem C:\nsis -Filter makensis.exe -Recurse | Select-Object -First 1
+          if (-not $makensis) { throw 'No se encontró makensis.exe en el ZIP de NSIS.' }
+          "MAKENSIS_PATH=$($makensis.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "makensis: $($makensis.FullName)"
 
       - name: Build portable
         run: npm run dist:portable
