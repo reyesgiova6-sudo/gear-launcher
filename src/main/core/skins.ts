@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { getConfig, saveConfig } from './store'
@@ -7,7 +7,7 @@ import { downloadFile } from './download'
 import { refreshMicrosoft } from './auth'
 import { userDataDir } from './paths'
 import { log } from './logbus'
-import type { Account, SkinData } from '../../shared/types'
+import type { Account, LocalSkin, SkinData } from '../../shared/types'
 
 interface ProfileTexture {
   url: string
@@ -298,4 +298,116 @@ export async function saveSkinData(accountId: string): Promise<{ name: string; b
 
 export function clearSkinCache(): void {
   profileCache.clear()
+}
+
+// ---------------------------------------------------------------------------
+// Biblioteca de skins locales
+// ---------------------------------------------------------------------------
+
+interface LibraryEntry {
+  id: string
+  name: string
+  slim: boolean
+  createdAt: number
+}
+
+function libraryDir(): string {
+  return join(skinCacheDir(), 'library')
+}
+
+function libraryIndex(): string {
+  return join(libraryDir(), 'index.json')
+}
+
+async function readLibraryIndex(): Promise<LibraryEntry[]> {
+  try {
+    const parsed = JSON.parse(await fs.readFile(libraryIndex(), 'utf8')) as {
+      skins?: LibraryEntry[]
+    }
+    if (!Array.isArray(parsed.skins)) return []
+    return parsed.skins.filter(
+      (entry) =>
+        entry &&
+        typeof entry.id === 'string' &&
+        typeof entry.name === 'string' &&
+        typeof entry.slim === 'boolean' &&
+        typeof entry.createdAt === 'number'
+    )
+  } catch {
+    return []
+  }
+}
+
+async function writeLibraryIndex(entries: LibraryEntry[]): Promise<void> {
+  await fs.mkdir(libraryDir(), { recursive: true })
+  const tmp = `${libraryIndex()}.tmp`
+  await fs.writeFile(tmp, JSON.stringify({ skins: entries }, null, 2), 'utf8')
+  await fs.rename(tmp, libraryIndex())
+}
+
+function validateSkinBytes(bytes: Buffer): void {
+  if (bytes.length > 2 * 1024 * 1024) throw new Error('La skin pesa demasiado (máximo 2 MB)')
+  const size = pngSize(bytes)
+  if (!size) throw new Error('El archivo no es un PNG válido')
+  if (size.width !== 64 || size.height !== 64) {
+    throw new Error(`La skin debe ser 64x64 px (recibido ${size.width}x${size.height})`)
+  }
+}
+
+export async function listLocalSkins(): Promise<LocalSkin[]> {
+  const entries = await readLibraryIndex()
+  const skins: LocalSkin[] = []
+  for (const entry of entries) {
+    try {
+      const buffer = await fs.readFile(join(libraryDir(), `${entry.id}.png`))
+      skins.push({ ...entry, dataUrl: await toDataUrl(buffer) })
+    } catch {
+      /* archivo borrado a mano: se ignora */
+    }
+  }
+  return skins.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function saveLocalSkin(
+  name: string,
+  rawBytes: Uint8Array,
+  slim: boolean
+): Promise<LocalSkin> {
+  const bytes = Buffer.from(rawBytes)
+  validateSkinBytes(bytes)
+  const cleanName = name.trim().slice(0, 40) || 'Mi skin'
+  const id = randomUUID()
+  await fs.mkdir(libraryDir(), { recursive: true })
+  await fs.writeFile(join(libraryDir(), `${id}.png`), bytes)
+
+  const entries = await readLibraryIndex()
+  const entry: LibraryEntry = { id, name: cleanName, slim, createdAt: Date.now() }
+  entries.push(entry)
+  await writeLibraryIndex(entries)
+  log.info(`Skin guardada en la biblioteca: ${cleanName}`)
+  return { ...entry, dataUrl: await toDataUrl(bytes) }
+}
+
+export async function deleteLocalSkin(id: string): Promise<void> {
+  const entries = await readLibraryIndex()
+  await writeLibraryIndex(entries.filter((entry) => entry.id !== id))
+  await fs.rm(join(libraryDir(), `${id}.png`), { force: true }).catch(() => undefined)
+}
+
+export async function applyLocalSkin(accountId: string, id: string): Promise<SkinData> {
+  const entries = await readLibraryIndex()
+  const entry = entries.find((item) => item.id === id)
+  if (!entry) throw new Error('Esa skin ya no está en la biblioteca')
+  const bytes = await fs.readFile(join(libraryDir(), `${entry.id}.png`))
+  return uploadSkin(accountId, bytes, entry.slim ? 'slim' : 'classic')
+}
+
+export async function saveCurrentSkinToLibrary(
+  accountId: string,
+  name: string
+): Promise<LocalSkin> {
+  const current = await saveSkinData(accountId)
+  if (!current) throw new Error('No se pudo leer la skin actual')
+  const data = await loadSkin(accountId)
+  return saveLocalSkin(name || data.name || 'Mi skin', current.buffer, data.slim)
 }

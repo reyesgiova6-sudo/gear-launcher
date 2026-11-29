@@ -24,6 +24,13 @@ import {
 import { detectJavas, downloadJava, inspectJava } from './core/java'
 import { storageInfo, probeStorage, migrateContent } from './core/storage'
 import { loadSkin, resetSkin, saveSkinData, uploadSkin } from './core/skins'
+import {
+  applyLocalSkin,
+  deleteLocalSkin,
+  listLocalSkins,
+  saveCurrentSkinToLibrary,
+  saveLocalSkin
+} from './core/skins'
 import { checkForUpdates, installUpdate, releaseUrl } from './core/updater'
 import {
   createOfflineAccount,
@@ -34,8 +41,26 @@ import {
 import { cancelMicrosoftLogin, openMicrosoftLogin } from './core/microsoft-window'
 import { installContent, installModpack, installPerformance, searchProjects, getProject, getProjectVersions } from './core/modrinth'
 import { logBus } from './core/logbus'
-import type { Account, AppConfig, Settings } from '../shared/types'
-import type { InstallPayload, SearchOptions } from '../shared/api'
+import { createDiagnosticZip } from './core/diagnostics'
+import {
+  createInstanceSchema,
+  folderSchema,
+  idSchema,
+  installPayloadSchema,
+  instancePatchSchema,
+  localSkinSchema,
+  offlineNameSchema,
+  optionalNameSchema,
+  parseInput,
+  safeFileNameSchema,
+  searchSchema,
+  settingsPatchSchema,
+  skinUploadSchema,
+  storagePathSchema,
+  versionFiltersSchema,
+  versionTagSchema
+} from './core/validate'
+import type { Account, AppConfig } from '../shared/types'
 
 const PHASE_LABEL: Record<string, string> = {
   resolve: 'Resolviendo versión',
@@ -133,6 +158,18 @@ export function registerIpc(): void {
       processes: metrics.length,
       uptimeSec: Math.round(process.uptime())
     }
+  })
+
+  ipcMain.handle('app:diagnostics', async () => {
+    const win = windowRef()
+    const options: Electron.SaveDialogOptions = {
+      title: 'Guardar diagnóstico de GEAR',
+      defaultPath: join(app.getPath('desktop'), `gear-diagnostics-${Date.now()}.zip`),
+      filters: [{ name: 'ZIP', extensions: ['zip'] }]
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    return createDiagnosticZip(result.filePath)
   })
 
   ipcMain.handle('app:openPath', async (_event, path: string) => {
@@ -235,14 +272,16 @@ export function registerIpc(): void {
 
   ipcMain.handle('config:get', async () => sanitize(await getConfig()))
 
-  ipcMain.handle('settings:update', async (_event, patch: Partial<Settings>) => {
-    const { dataDir: _ignoredDataDir, ...safePatch } = patch
+  ipcMain.handle('settings:update', async (_event, patch) => {
+    const parsed = parseInput(settingsPatchSchema, patch)
+    const { dataDir: _ignoredDataDir, ...safePatch } = parsed
     const settings = await updateSettings(safePatch)
     send('settings:changed', settings)
     return settings
   })
 
-  ipcMain.handle('accounts:offline', async (_event, name: string) => {
+  ipcMain.handle('accounts:offline', async (_event, rawName) => {
+    const name = parseInput(offlineNameSchema, rawName)
     const account = createOfflineAccount(name)
     await addAccount(account)
     return { ...account, accessToken: undefined, refreshToken: undefined }
@@ -304,26 +343,41 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('instances:list', () => listInstances())
-  ipcMain.handle('instances:create', async (_event, input) => createInstance(input))
-  ipcMain.handle('instances:update', async (_event, id: string, patch) => updateInstance(id, patch))
-  ipcMain.handle('instances:remove', async (_event, id: string) => deleteInstance(id))
-  ipcMain.handle('instances:mods', async (_event, id: string) => listMods(id))
-  ipcMain.handle('instances:toggleMod', async (_event, id: string, fileName: string) => {
-    await toggleMod(id, fileName)
+  ipcMain.handle('instances:create', async (_event, input) =>
+    createInstance(parseInput(createInstanceSchema, input))
+  )
+  ipcMain.handle('instances:update', async (_event, rawId, patch) =>
+    updateInstance(parseInput(idSchema, rawId), parseInput(instancePatchSchema, patch))
+  )
+  ipcMain.handle('instances:remove', async (_event, rawId) =>
+    deleteInstance(parseInput(idSchema, rawId))
+  )
+  ipcMain.handle('instances:mods', async (_event, rawId) => listMods(parseInput(idSchema, rawId)))
+  ipcMain.handle('instances:toggleMod', async (_event, rawId, rawFile) => {
+    await toggleMod(parseInput(idSchema, rawId), parseInput(safeFileNameSchema, rawFile))
   })
-  ipcMain.handle('instances:removeMod', async (_event, id: string, fileName: string) => {
+  ipcMain.handle('instances:removeMod', async (_event, rawId, rawFile) => {
+    const id = parseInput(idSchema, rawId)
+    const fileName = parseInput(safeFileNameSchema, rawFile)
     await fs.rm(join(instanceDir(id), 'mods', fileName), { force: true })
   })
-  ipcMain.handle('instances:worlds', async (_event, id: string) => listWorlds(id))
-  ipcMain.handle('instances:open', async (_event, id: string, sub?: string) => {
+  ipcMain.handle('instances:worlds', async (_event, rawId) =>
+    listWorlds(parseInput(idSchema, rawId))
+  )
+  ipcMain.handle('instances:open', async (_event, rawId, rawSub) => {
+    const id = parseInput(idSchema, rawId)
+    const sub = rawSub === undefined ? undefined : parseInput(folderSchema, rawSub)
     const target = sub ? join(instanceDir(id), sub) : instanceDir(id)
     await fs.mkdir(target, { recursive: true })
     await shell.openPath(target)
   })
-  ipcMain.handle('instances:size', async (_event, id: string) => directorySize(instanceDir(id)))
+  ipcMain.handle('instances:size', async (_event, rawId) =>
+    directorySize(instanceDir(parseInput(idSchema, rawId)))
+  )
 
   ipcMain.handle('game:status', () => getGameStatus())
-  ipcMain.handle('game:launch', async (_event, id: string) => {
+  ipcMain.handle('game:launch', async (_event, rawId) => {
+    const id = parseInput(idSchema, rawId)
     const taskId = `launch-${Date.now()}`
     const report = reporter(taskId)
     try {
@@ -363,7 +417,8 @@ export function registerIpc(): void {
     return probeStorage(result.filePaths[0])
   })
 
-  ipcMain.handle('storage:migrate', async (_event, newPath: string) => {
+  ipcMain.handle('storage:migrate', async (_event, rawPath) => {
+    const newPath = parseInput(storagePathSchema, rawPath)
     if (isGameRunning()) throw new Error('Cierra Minecraft antes de mover los datos')
     const taskId = `storage-${Date.now()}`
     try {
@@ -390,20 +445,19 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('skin:load', async (_event, accountId?: string) => loadSkin(accountId))
-
-  ipcMain.handle(
-    'skin:upload',
-    async (_event, accountId: string, bytes: Uint8Array, variant: 'classic' | 'slim') => {
-      if (variant !== 'classic' && variant !== 'slim') throw new Error('Modelo de skin no válido')
-      return uploadSkin(accountId, bytes, variant)
-    }
+  ipcMain.handle('skin:load', async (_event, accountId?: string) =>
+    loadSkin(accountId === undefined ? undefined : parseInput(idSchema, accountId))
   )
 
-  ipcMain.handle('skin:reset', async (_event, accountId: string) => resetSkin(accountId))
+  ipcMain.handle('skin:upload', async (_event, accountId, bytes, variant) => {
+    const input = parseInput(skinUploadSchema, { accountId, bytes, variant })
+    return uploadSkin(input.accountId, input.bytes, input.variant)
+  })
 
-  ipcMain.handle('skin:save', async (_event, accountId: string) => {
-    const data = await saveSkinData(accountId)
+  ipcMain.handle('skin:reset', async (_event, rawId) => resetSkin(parseInput(idSchema, rawId)))
+
+  ipcMain.handle('skin:save', async (_event, rawId) => {
+    const data = await saveSkinData(parseInput(idSchema, rawId))
     if (!data) return null
     const win = windowRef()
     const options: Electron.SaveDialogOptions = {
@@ -418,6 +472,28 @@ export function registerIpc(): void {
     await fs.writeFile(result.filePath, data.buffer)
     return result.filePath
   })
+
+  ipcMain.handle('skin:library', () => listLocalSkins())
+
+  ipcMain.handle('skin:librarySave', async (_event, name, bytes, slim) => {
+    const input = parseInput(localSkinSchema, { name, bytes, slim })
+    return saveLocalSkin(input.name, input.bytes, input.slim)
+  })
+
+  ipcMain.handle('skin:libraryDelete', async (_event, rawId) =>
+    deleteLocalSkin(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('skin:libraryApply', async (_event, rawAccountId, rawId) =>
+    applyLocalSkin(parseInput(idSchema, rawAccountId), parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('skin:libraryFromCurrent', async (_event, rawAccountId, rawName) =>
+    saveCurrentSkinToLibrary(
+      parseInput(idSchema, rawAccountId),
+      parseInput(optionalNameSchema, rawName)
+    )
+  )
 
   ipcMain.handle('update:check', async () => checkForUpdates())
 
@@ -441,21 +517,27 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('update:openRelease', async (_event, version?: string) => {
-    await shell.openExternal(releaseUrl(version))
+  ipcMain.handle('update:openRelease', async (_event, version) => {
+    const tag = version === undefined ? undefined : parseInput(versionTagSchema, version)
+    await shell.openExternal(releaseUrl(tag))
   })
 
-  ipcMain.handle('modrinth:search', async (_event, options: SearchOptions) => searchProjects(options))
-  ipcMain.handle('modrinth:project', async (_event, id: string) => getProject(id))
-  ipcMain.handle('modrinth:versions', async (_event, id: string, filters) =>
-    getProjectVersions(id, filters)
+  ipcMain.handle('modrinth:search', async (_event, options) =>
+    searchProjects(parseInput(searchSchema, options))
+  )
+  ipcMain.handle('modrinth:project', async (_event, rawId) =>
+    getProject(parseInput(idSchema, rawId))
+  )
+  ipcMain.handle('modrinth:versions', async (_event, rawId, filters) =>
+    getProjectVersions(parseInput(idSchema, rawId), parseInput(versionFiltersSchema, filters ?? {}))
   )
 
-  ipcMain.handle('modrinth:install', async (_event, payload: InstallPayload) => {
+  ipcMain.handle('modrinth:install', async (_event, payload) => {
+    const input = parseInput(installPayloadSchema, payload)
     const taskId = `install-${Date.now()}`
     try {
       const name = await installContent({
-        ...payload,
+        ...input,
         onProgress: (current, total, label) =>
           send('progress', {
             id: taskId,
@@ -473,7 +555,8 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('modrinth:installPerformance', async (_event, instanceId: string) => {
+  ipcMain.handle('modrinth:installPerformance', async (_event, rawInstanceId) => {
+    const instanceId = parseInput(idSchema, rawInstanceId)
     const taskId = `perf-${Date.now()}`
     send('progress', {
       id: taskId,
@@ -492,7 +575,10 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('modrinth:installModpack', async (_event, versionId: string, instanceName?: string) => {    const taskId = `pack-${Date.now()}`
+  ipcMain.handle('modrinth:installModpack', async (_event, rawVersionId, rawName) => {
+    const versionId = parseInput(idSchema, rawVersionId)
+    const instanceName = rawName === undefined ? undefined : parseInput(optionalNameSchema, rawName)
+    const taskId = `pack-${Date.now()}`
     try {
       const result = await installModpack(versionId, {
         instanceName,

@@ -10,6 +10,7 @@ import type {
   LaunchLogLine,
   LoaderType,
   LoaderVersion,
+  LocalSkin,
   ModFile,
   MrProjectDetail,
   MrSearchResponse,
@@ -76,6 +77,7 @@ export interface GearApi {
     clearBackground(): Promise<Settings>
     pickJava(): Promise<JavaInfo | null>
     metrics(): Promise<AppMetrics>
+    diagnostics(): Promise<string | null>
     minimize(): void
     maximize(): void
     close(): void
@@ -127,6 +129,11 @@ export interface GearApi {
     upload(accountId: string, bytes: Uint8Array, variant: 'classic' | 'slim'): Promise<SkinData>
     reset(accountId: string): Promise<SkinData>
     save(accountId: string): Promise<string | null>
+    library(): Promise<LocalSkin[]>
+    saveToLibrary(name: string, bytes: Uint8Array, slim: boolean): Promise<LocalSkin>
+    deleteFromLibrary(id: string): Promise<void>
+    applyFromLibrary(accountId: string, id: string): Promise<SkinData>
+    saveCurrentToLibrary(accountId: string, name: string): Promise<LocalSkin>
   }
   update: {
     check(): Promise<UpdateInfo | null>

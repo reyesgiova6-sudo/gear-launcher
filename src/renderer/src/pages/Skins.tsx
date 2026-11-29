@@ -4,8 +4,10 @@ import {
   Image as ImageIcon,
   Loader2,
   LogIn,
+  Palette,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Shirt,
   Trash2,
@@ -14,10 +16,11 @@ import {
 } from 'lucide-react'
 import { useApp } from '../state/AppContext'
 import { Skin3D, type SkinAnimation, type SkinViewerHandle } from '../components/Skin3D'
+import { SkinEditor } from '../components/SkinEditor'
 import { Avatar } from '../components/Sidebar'
 import { Modal } from '../components/Modal'
 import { cn, errorText } from '../lib/utils'
-import type { SkinData } from '../../../shared/types'
+import type { LocalSkin, SkinData } from '../../../shared/types'
 
 export function SkinsPage(): ReactElement {
   const { activeAccount, toast, navigate } = useApp()
@@ -31,10 +34,26 @@ export function SkinsPage(): ReactElement {
   const [autoRotate, setAutoRotate] = useState(true)
   const [dragging, setDragging] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [library, setLibrary] = useState<LocalSkin[]>([])
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [applyingLibrary, setApplyingLibrary] = useState<string | null>(null)
+  const [savingCurrent, setSavingCurrent] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const viewer = useRef<SkinViewerHandle>(null)
 
   const accountId = activeAccount?.id
+
+  const loadLibrary = async (): Promise<void> => {
+    try {
+      setLibrary(await window.gear.skin.library())
+    } catch {
+      /* biblioteca vacía */
+    }
+  }
+
+  useEffect(() => {
+    void loadLibrary()
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -120,6 +139,83 @@ export function SkinsPage(): ReactElement {
       if (path) toast('Skin guardada en tu equipo', 'success')
     } catch (error) {
       toast(errorText(error), 'error')
+    }
+  }
+
+  async function applyLibrary(skin: LocalSkin): Promise<void> {
+    if (!activeAccount) {
+      toast('Inicia sesión para aplicar una skin', 'error')
+      return
+    }
+    try {
+      setApplyingLibrary(skin.id)
+      const result = await window.gear.skin.applyFromLibrary(activeAccount.id, skin.id)
+      setData(result)
+      setVariant(result.slim ? 'slim' : 'classic')
+      toast(
+        activeAccount.type === 'offline'
+          ? 'Skin aplicada como vista previa local'
+          : `Skin «${skin.name}» aplicada en Minecraft`,
+        'success'
+      )
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setApplyingLibrary(null)
+    }
+  }
+
+  async function deleteLibrarySkin(skin: LocalSkin): Promise<void> {
+    try {
+      await window.gear.skin.deleteFromLibrary(skin.id)
+      await loadLibrary()
+      toast('Skin eliminada de la biblioteca', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  async function saveEditor(bytes: Uint8Array, slim: boolean, name: string): Promise<void> {
+    try {
+      const saved = await window.gear.skin.saveToLibrary(name, bytes, slim)
+      await loadLibrary()
+      setEditorOpen(false)
+      toast(`«${saved.name}» guardada en tu biblioteca`, 'success')
+      if (activeAccount) {
+        try {
+          const result = await window.gear.skin.applyFromLibrary(activeAccount.id, saved.id)
+          setData(result)
+          setVariant(result.slim ? 'slim' : 'classic')
+          toast(
+            activeAccount.type === 'offline'
+              ? 'Skin guardada como vista previa local'
+              : 'Skin aplicada en Minecraft',
+            'success'
+          )
+        } catch (error) {
+          toast(errorText(error), 'error')
+        }
+      }
+    } catch (error) {
+      toast(errorText(error), 'error')
+      throw error
+    }
+  }
+
+  async function saveCurrent(): Promise<void> {
+    if (!activeAccount) return
+    try {
+      setSavingCurrent(true)
+      const saved = await window.gear.skin.saveCurrentToLibrary(
+        activeAccount.id,
+        `${activeAccount.name} · skin`
+      )
+      await loadLibrary()
+      toast(`«${saved.name}» guardada en tu biblioteca`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setSavingCurrent(false)
     }
   }
 
@@ -356,6 +452,24 @@ export function SkinsPage(): ReactElement {
             </p>
           </div>
 
+          <div className="glass flex flex-col gap-2 p-4">
+            <button
+              onClick={() => setEditorOpen(true)}
+              className="btn btn-primary w-full py-2.5 text-[11.5px]"
+            >
+              <Palette size={14} />
+              Crear skin
+            </button>
+            <button
+              onClick={() => void saveCurrent()}
+              disabled={!activeAccount || savingCurrent || !data}
+              className="btn btn-ghost w-full py-2 text-[11.5px]"
+            >
+              {savingCurrent ? <Loader2 size={13} className="animate-spin" /> : <Plus size={14} />}
+              Guardar la actual en biblioteca
+            </button>
+          </div>
+
           {data && (
             <div className="glass flex items-center gap-3 p-3">
               <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-[repeating-conic-gradient(#1a1a24_0%_25%,#101018_0%_50%)] bg-[length:12px_12px]">
@@ -415,6 +529,92 @@ export function SkinsPage(): ReactElement {
           </div>
         </aside>
       </div>
+
+      <section className="glass p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-[13px] font-semibold text-white/80">Mi biblioteca de skins</h2>
+            <p className="text-[10.5px] text-white/30">
+              {library.length === 0
+                ? 'Crea una skin o guarda la que ya usas.'
+                : `${library.length} skin${library.length === 1 ? '' : 's'} guardada${library.length === 1 ? '' : 's'} · pulsa para aplicar`}
+            </p>
+          </div>
+          <button
+            onClick={() => setEditorOpen(true)}
+            className="btn btn-ghost px-3 py-1.5 text-[11px]"
+          >
+            <Plus size={13} />
+            Crear
+          </button>
+        </div>
+
+        {library.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-white/10 py-8 text-center">
+            <Palette size={22} className="text-[var(--accent)]/70" />
+            <p className="text-[11.5px] text-white/45">Todavía no tienes skins guardadas.</p>
+            <button
+              onClick={() => setEditorOpen(true)}
+              className="btn btn-primary mt-1 px-4 py-2 text-[11px]"
+            >
+              <Palette size={13} />
+              Crear mi primera skin
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {library.map((skin) => (
+              <div
+                key={skin.id}
+                className="group relative overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.03] transition hover:border-[var(--accent)]/40"
+              >
+                <button
+                  onClick={() => void applyLibrary(skin)}
+                  disabled={applyingLibrary !== null}
+                  className="block w-full p-2 text-left"
+                >
+                  <div className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(#1a1a24_0%_25%,#101018_0%_50%)] bg-[length:14px_14px]">
+                    <img
+                      src={skin.dataUrl}
+                      alt={skin.name}
+                      className="h-full w-full object-contain [image-rendering:pixelated]"
+                    />
+                  </div>
+                  <p className="mt-2 truncate text-[11px] font-semibold text-white/75">{skin.name}</p>
+                  <p className="text-[9.5px] text-white/30">
+                    {skin.slim ? 'Slim' : 'Clásica'} ·{' '}
+                    {new Date(skin.createdAt).toLocaleDateString()}
+                  </p>
+                </button>
+                <button
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void deleteLibrarySkin(skin)
+                  }}
+                  className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1 text-white/40 opacity-0 transition hover:text-rose-300 group-hover:opacity-100"
+                  title="Eliminar de la biblioteca"
+                >
+                  <Trash2 size={12} />
+                </button>
+                {applyingLibrary === skin.id && (
+                  <div className="absolute inset-0 grid place-items-center bg-black/60">
+                    <Loader2 size={18} className="animate-spin text-[var(--accent)]" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <SkinEditor
+        open={editorOpen}
+        initial={data?.skin}
+        initialSlim={data?.slim}
+        accountName={activeAccount?.name}
+        onClose={() => setEditorOpen(false)}
+        onSave={saveEditor}
+      />
 
       <Modal
         open={confirmReset}

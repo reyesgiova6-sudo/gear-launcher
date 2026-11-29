@@ -122,7 +122,7 @@ export async function migrateContent(
   report({ phase: 'move', current: 0, total, detail: 'Preparando…' })
 
   let moved: string[] = []
-  let copied: string[] = []
+  const copied: string[] = []
   let mode: 'rename' | 'copy' = 'rename'
 
   for (const dir of sources) {

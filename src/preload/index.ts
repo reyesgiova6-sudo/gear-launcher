@@ -20,6 +20,7 @@ const api: GearApi = {
     clearBackground: () => ipcRenderer.invoke('app:clearBackground'),
     pickJava: () => ipcRenderer.invoke('app:pickJava'),
     metrics: () => ipcRenderer.invoke('app:metrics'),
+    diagnostics: () => ipcRenderer.invoke('app:diagnostics'),
     minimize: () => ipcRenderer.send('window:minimize'),
     maximize: () => ipcRenderer.send('window:maximize'),
     close: () => ipcRenderer.send('window:close'),
@@ -70,7 +71,14 @@ const api: GearApi = {
     load: (accountId) => ipcRenderer.invoke('skin:load', accountId),
     upload: (accountId, bytes, variant) => ipcRenderer.invoke('skin:upload', accountId, bytes, variant),
     reset: (accountId) => ipcRenderer.invoke('skin:reset', accountId),
-    save: (accountId) => ipcRenderer.invoke('skin:save', accountId)
+    save: (accountId) => ipcRenderer.invoke('skin:save', accountId),
+    library: () => ipcRenderer.invoke('skin:library'),
+    saveToLibrary: (name, bytes, slim) =>
+      ipcRenderer.invoke('skin:librarySave', name, bytes, slim),
+    deleteFromLibrary: (id) => ipcRenderer.invoke('skin:libraryDelete', id),
+    applyFromLibrary: (accountId, id) => ipcRenderer.invoke('skin:libraryApply', accountId, id),
+    saveCurrentToLibrary: (accountId, name) =>
+      ipcRenderer.invoke('skin:libraryFromCurrent', accountId, name)
   },
   update: {
     check: () => ipcRenderer.invoke('update:check'),

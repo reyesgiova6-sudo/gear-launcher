@@ -118,6 +118,9 @@ jobs:
       - name: Prepare release assets
         run: node scripts/prepare-release.mjs --no-gh
 
+      - name: Generate package manifests
+        run: node scripts/make-package-manifests.mjs
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -127,6 +130,8 @@ jobs:
             dist/release/app.asar
             dist/release/latest.json
             dist/release/SHA256SUMS.txt
+            dist/packaging/winget/*.yaml
+            dist/packaging/scoop/*.json
             dist/GEAR-*-portable.zip
             dist/GEAR-*-installer.zip
             dist/GEAR-*-setup.exe

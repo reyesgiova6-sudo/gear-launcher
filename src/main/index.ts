@@ -1,19 +1,22 @@
 import { app, BrowserWindow, Menu, Tray, shell, webContents } from 'electron'
+import AdmZip from 'adm-zip'
+import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { registerIpc, clearMainWindow, setMainWindow } from './ipc'
 import { logBus } from './core/logbus'
-import { buildLaunchArgs, getGameStatus, isGameRunning, onGameStatus, stopGame } from './core/launch'
-import { ensureVersion, fetchVanillaVersionJson } from './core/mojang'
+import { buildLaunchArgs, getGameStatus, isGameRunning, launchInstance, onGameStatus, stopGame } from './core/launch'
+import { ensureVersion, fetchVanillaVersionJson, collectLibraries, resolveVersionChain } from './core/mojang'
 import { prepareModdedVersion } from './core/loaders'
 import { getFabricVersions, getNeoForgeVersions } from './core/meta'
 import { downloadJava, ensureJava, inspectJava } from './core/java'
 import { createInstance, deleteInstance, listMods } from './core/instances'
 import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
+import { installUpdate, setPendingForTest } from './core/updater'
 import { createOfflineAccount } from './core/auth'
 import { loadSkin, resetSkin, uploadSkin } from './core/skins'
-import { defaultContentRoot, getContentRoot, setContentRoot } from './core/paths'
+import { defaultContentRoot, getContentRoot, paths, setContentRoot } from './core/paths'
 import { migrateContent } from './core/storage'
 import { buildMsaAuthorizeUrl, DEFAULT_MSA_CLIENT_ID } from './core/auth'
 import { microsoftUserAgent } from './core/microsoft-window'
@@ -30,7 +33,15 @@ async function applyContentRoot(): Promise<void> {
   }
 }
 
-const gotLock = app.requestSingleInstanceLock()
+const isAutomatedRun = process.argv.some(
+  (arg) =>
+    arg.startsWith('--launch-test=') ||
+    arg.startsWith('--selftest') ||
+    arg.startsWith('--update-test=') ||
+    arg === '--tray-test' ||
+    arg === '--screenshot'
+)
+const gotLock = isAutomatedRun ? true : app.requestSingleInstanceLock()
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let gameKeepsAlive = false
@@ -57,7 +68,7 @@ function createWindow(): BrowserWindow {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: false
     }
   })
@@ -200,6 +211,86 @@ async function runTrayTest(): Promise<void> {
     app.exit(0)
   } catch (error) {
     console.error('[tray-test] FAIL', error)
+    app.exit(1)
+  }
+}
+
+async function runLibrariesTest(): Promise<void> {
+  try {
+    const id = process.argv.find((arg) => arg.startsWith('--selftest-libraries='))?.split('=')[1] || '26.3'
+    const merged = await resolveVersionChain(id)
+    const { classpath, natives } = collectLibraries(merged)
+    const nativeJars = classpath.filter((item) => /natives-/.test(item.path || ''))
+    console.log(`[libs] ${id}: ${classpath.length} classpath · ${natives.length} extraídos · ${nativeJars.length} jars nativos`)
+    for (const jar of nativeJars) console.log(`[libs]   cp ${jar.path}`)
+    const lwjgl = nativeJars.find((item) =>
+      /\/lwjgl\/[^/]+\/lwjgl-[^/]*natives-windows\.jar$/.test(item.path || '')
+    )
+    if (!lwjgl) throw new Error('El jar nativo de LWJGL no está en el classpath')
+    const file = join(paths.libraries, lwjgl.path!)
+    const zip = new AdmZip(file)
+    const dll = zip.getEntries().find((entry) => /(^|\/)lwjgl\.dll$/i.test(entry.entryName))
+    if (!dll) throw new Error(`lwjgl.dll no está dentro de ${lwjgl.path}`)
+    console.log(`[libs] lwjgl.dll encontrado en ${lwjgl.path}`)
+    console.log('[libs] OK')
+    app.exit(0)
+  } catch (error) {
+    console.error('[libs] FAIL', error)
+    app.exit(1)
+  }
+}
+
+async function runUpdateTest(url: string): Promise<void> {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const buffer = Buffer.from(await response.arrayBuffer())
+    const sha256 = createHash('sha256').update(buffer).digest('hex')
+
+    setPendingForTest({
+      version: '0.9.9-test',
+      notes: 'Autoprueba del actualizador',
+      size: buffer.length,
+      sha256,
+      url,
+      publishedAt: new Date().toISOString()
+    })
+
+    console.log('[update-test] descargando y aplicando…')
+    await installUpdate((current, total) => {
+      if (current === total) console.log(`[update-test] 100% (${current} bytes)`)
+    })
+    console.log('[update-test] actualizador lanzado')
+  } catch (error) {
+    console.error('[update-test] FAIL', error)
+    app.exit(1)
+  }
+}
+
+async function runLaunchTest(instanceId: string): Promise<void> {
+  try {
+    let finished = false
+    onGameStatus((status) => {
+      console.log('[launch-test]', status.state, status.exitCode ?? '')
+      if (status.state === 'running' && !finished) {
+        finished = true
+        console.log('[launch-test] el juego arrancó; cerrando en 6 s')
+        setTimeout(() => {
+          stopGame()
+          setTimeout(() => app.exit(0), 4000)
+        }, 6000)
+      } else if (status.state === 'exited' && !finished) {
+        finished = true
+        app.exit(status.exitCode === 0 ? 0 : 1)
+      }
+    })
+    console.log('[launch-test] lanzando', instanceId)
+    await launchInstance(instanceId, (progress) =>
+      console.log(`[launch-test] ${progress.phase} ${progress.current}/${progress.total}`)
+    )
+    console.log('[launch-test] proceso lanzado')
+  } catch (error) {
+    console.error('[launch-test] FAIL', error)
     app.exit(1)
   }
 }
@@ -438,6 +529,20 @@ async function runScreenshot(): Promise<void> {
     )
     await capture(page, page === 'skins' ? 3200 : 2000)
   }
+
+  await mainWindow.webContents.executeJavaScript(
+    `document.querySelector('[data-page="skins"]')?.click()`
+  )
+  await mainWindow.webContents.executeJavaScript(
+    `[...document.querySelectorAll('button')].find((el) => el.textContent && el.textContent.includes('Crear skin'))?.click()`
+  )
+  await capture('skins-editor', 2400)
+  await mainWindow.webContents.executeJavaScript(
+    `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`
+  )
+  await mainWindow.webContents.executeJavaScript(
+    `document.querySelector('[data-page="settings"]')?.click()`
+  )
 
   await mainWindow.webContents.executeJavaScript(
     `[...document.querySelectorAll('h2')].find((el) => el.textContent && el.textContent.includes('Almacenamiento'))?.scrollIntoView({ block: 'start' })`
@@ -780,6 +885,27 @@ if (!gotLock) {
   })
 
   app.whenReady().then(async () => {
+    const launchTestArg = process.argv.find((arg) => arg.startsWith('--launch-test='))
+    if (launchTestArg) {
+      await applyContentRoot()
+      await runLaunchTest(launchTestArg.slice('--launch-test='.length))
+      return
+    }
+
+    const librariesArg = process.argv.find((arg) => arg.startsWith('--selftest-libraries'))
+    if (librariesArg) {
+      await applyContentRoot()
+      await runLibrariesTest()
+      return
+    }
+
+    const updateTestArg = process.argv.find((arg) => arg.startsWith('--update-test='))
+    if (updateTestArg) {
+      await applyContentRoot()
+      await runUpdateTest(updateTestArg.slice('--update-test='.length))
+      return
+    }
+
     if (process.argv.includes('--tray-test')) {
       await runTrayTest()
       return
@@ -871,6 +997,14 @@ if (!gotLock) {
         refreshTray()
         if (gameKeepsAlive) {
           gameKeepsAlive = false
+          try {
+            tray?.displayBalloon({
+              title: 'Minecraft se cerró',
+              content: 'GEAR está listo. Vuelve a abrirse la ventana.'
+            })
+          } catch {
+            /* bandeja no disponible */
+          }
           showMainWindow()
         }
       } else {

@@ -13,6 +13,20 @@ const NAV: { page: Page; label: string; icon: LucideIcon }[] = [
   { page: 'console', label: 'Consola', icon: Terminal }
 ]
 
+// Precarga el chunk al pasar el ratón: la navegación se siente instantánea.
+const PREFETCH: Partial<Record<Page, () => Promise<unknown>>> = {
+  instances: () => import('../pages/Instances'),
+  store: () => import('../pages/Store'),
+  account: () => import('../pages/Account'),
+  skins: () => import('../pages/Skins'),
+  console: () => import('../pages/Console'),
+  settings: () => import('../pages/Settings')
+}
+
+function prefetch(page: Page): void {
+  void PREFETCH[page]?.().catch(() => undefined)
+}
+
 export function Sidebar() {
   const { page, navigate, config, activeAccount, game, stop, appVersion } = useApp()
   const running = game.state === 'running' || game.state === 'launching' || game.state === 'preparing'
@@ -27,6 +41,8 @@ export function Sidebar() {
               key={target}
               data-page={target}
               onClick={() => navigate(target)}
+              onMouseEnter={() => prefetch(target)}
+              onFocus={() => prefetch(target)}
               className={cn(
                 'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
                 active
@@ -61,6 +77,8 @@ export function Sidebar() {
       <button
         data-page="settings"
         onClick={() => navigate('settings')}
+        onMouseEnter={() => prefetch('settings')}
+        onFocus={() => prefetch('settings')}
         className={cn(
           'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
           page === 'settings'

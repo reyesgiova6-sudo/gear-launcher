@@ -527,6 +527,23 @@ export function SettingsPage() {
           </div>
         </div>
 
+        <Row title="Diagnóstico" description="ZIP con logs, versión y configuración sin tokens.">
+          <button
+            onClick={async () => {
+              try {
+                const file = await window.gear.app.diagnostics()
+                if (file) toast(`Diagnóstico guardado en ${file}`, 'success')
+              } catch (error) {
+                toast(errorText(error), 'error')
+              }
+            }}
+            className="btn btn-ghost px-3 py-1.5 text-[11px]"
+          >
+            <Download size={12} />
+            Exportar
+          </button>
+        </Row>
+
         <Row title="Restablecer ajustes" description="Vuelve a la apariencia y valores originales.">
           <button
             onClick={async () => {

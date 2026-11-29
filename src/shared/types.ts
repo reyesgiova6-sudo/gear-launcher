@@ -109,6 +109,14 @@ export interface SkinData {
   name?: string
 }
 
+export interface LocalSkin {
+  id: string
+  name: string
+  slim: boolean
+  createdAt: number
+  dataUrl: string
+}
+
 export interface UpdateInfo {
   version: string
   notes: string

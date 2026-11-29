@@ -1,0 +1,9 @@
+out
+dist
+node_modules
+build
+installer
+package-lock.json
+*.asar
+*.zip
+*.exe

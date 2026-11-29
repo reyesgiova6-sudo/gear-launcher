@@ -2,6 +2,33 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.3.0 — 2026-11-29
+
+### Corregido (importante)
+
+- **El actualizador automático ya funciona**: Electron interceptaba `fs` en rutas `.asar` y la
+  descarga fallaba con «Invalid package». Ahora se escribe con `original-fs`, se valida la cabecera
+  del ASAR y se comprueba el hash antes de tocar nada.
+- **Nunca se cierra GEAR si el script no arrancó**: handshake con el actualizador, permisos de
+  escritura, PowerShell y detección de WDAC/AppLocker.
+- **Rollback automático**: si la versión nueva no arranca en 6 s, se restaura la anterior y se crea
+  `Recuperar-GEAR.cmd`.
+- **Minecraft 26.x / 1.21.9+**: los nativos modernos de LWJGL se cargan desde el classpath. Antes
+  fallaba con `Failed to locate library: lwjgl.dll`.
+- **El instalador actualiza en el mismo sitio**: ya no pregunta carpeta ni crea una segunda copia;
+  detecta la instalación existente.
+
+### Añadido
+
+- **Biblioteca de skins**: guarda varias skins, cámbialas con un clic y bórralas.
+- **Editor de skins 64×64**: pincel, goma, relleno, cuentagotas, tamaños de pincel, paleta,
+  deshacer/rehacer, cuadrícula y edición por **capa base / capa exterior**.
+- **Diagnóstico exportable** en Ajustes → Avanzado (ZIP con logs y configuración sin tokens).
+- **Manifiestos winget y scoop** generados en cada release.
+- Tests con **Vitest**, validación IPC con **zod**, **Error Boundary** y CI en cada push.
+- Fuentes locales (sin Google Fonts), precarga de páginas y sandbox del renderer.
+- ESLint + Prettier.
+
 ## 0.2.2 — 2026-11-29
 
 ### Añadido

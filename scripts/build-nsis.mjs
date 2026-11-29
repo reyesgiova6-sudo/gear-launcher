@@ -59,6 +59,7 @@ const fileVersion = versionParts.slice(0, 4).join('.')
 const nsi = `Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "LogicLib.nsh"
 
 Name "GEAR Launcher"
 OutFile "${output.replace(/\\/g, '\\\\')}"
@@ -82,7 +83,6 @@ VIAddVersionKey "LegalCopyright" "GEAR Launcher"
 !define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/reyesgiova6-sudo/gear-launcher"
 
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -93,6 +93,12 @@ VIAddVersionKey "LegalCopyright" "GEAR Launcher"
 
 Section "GEAR Launcher" SecMain
   SetShellVarContext current
+  nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq GEAR.exe" /NH | findstr /I "GEAR.exe"'
+  Pop $0
+  \${If} $0 == 0
+    MessageBox MB_OK|MB_ICONSTOP "GEAR está abierto. Ciérralo y ejecuta de nuevo el instalador para actualizar en el mismo sitio."
+    Abort
+  \${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${payload.replace(/\\/g, '\\\\')}\\*.*"
 

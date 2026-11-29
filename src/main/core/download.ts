@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { createReadStream, promises as fs } from 'node:fs'
 import { dirname } from 'node:path'
 
 export const USER_AGENT = 'GearLauncher/0.1.0 (github.com/reyesgiova6-sudo)'
@@ -41,44 +41,102 @@ export interface DownloadOptions {
   size?: number
   retries?: number
   signal?: AbortSignal
+  onProgress?: (received: number, total: number) => void
 }
 
 /**
- * Downloads a file with retries, hash verification and atomic rename.
- * Skips the download when the destination already matches size + hash.
+ * Descarga un archivo con reanudación (`Range`), reintentos y verificación de hash.
+ * Si el destino ya coincide en tamaño/hash, no descarga nada.
  */
 export async function downloadFile(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
-  const { sha1: expectedSha, size, retries = 3, signal } = opts
+  const { sha1: expectedSha, size, retries = 4, signal, onProgress } = opts
+  const part = `${dest}.part`
 
   if (await exists(dest)) {
     try {
       const stat = await fs.stat(dest)
       if (size !== undefined && stat.size === size) return
       if (size === undefined && expectedSha) {
-        const current = await fs.readFile(dest)
-        if (sha1(current) === expectedSha) return
+        const hash = createHash('sha1')
+        for await (const chunk of createReadStream(dest)) hash.update(chunk as Buffer)
+        if (hash.digest('hex') === expectedSha) return
       }
     } catch {
       /* redownload */
     }
   }
 
+  await fs.mkdir(dirname(dest), { recursive: true })
+
   let lastError: Error | null = null
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal })
+      let offset = 0
+      if (await exists(part)) {
+        try {
+          offset = (await fs.stat(part)).size
+        } catch {
+          offset = 0
+        }
+      }
+
+      const headers: Record<string, string> = { 'User-Agent': USER_AGENT }
+      if (offset > 0) headers.Range = `bytes=${offset}-`
+
+      const res = await fetch(url, { headers, signal })
+      if (res.status === 416 && offset > 0) {
+        await fs.rm(part, { force: true })
+        throw new Error('reanudando desde cero')
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const buffer = Buffer.from(await res.arrayBuffer())
-      if (expectedSha && sha1(buffer) !== expectedSha) throw new Error('hash inválido')
-      await fs.mkdir(dirname(dest), { recursive: true })
-      const part = `${dest}.part`
-      await fs.writeFile(part, buffer)
+
+      const resumed = res.status === 206 && offset > 0
+      const total = Number(res.headers.get('content-length')) || 0
+      const base = resumed ? offset : 0
+      const handle = await fs.open(part, resumed ? 'a' : 'w')
+      let written = base
+      try {
+        if (res.body) {
+          for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+            const buffer = Buffer.from(chunk)
+            await handle.write(buffer)
+            written += buffer.length
+            onProgress?.(written, total ? base + total : written)
+          }
+        } else {
+          const buffer = Buffer.from(await res.arrayBuffer())
+          await handle.write(buffer)
+          written += buffer.length
+          onProgress?.(written, written)
+        }
+      } finally {
+        await handle.close()
+      }
+
+      const stat = await fs.stat(part)
+      if (size !== undefined && stat.size !== size) {
+        throw new Error(`tamaño incompleto ${stat.size}/${size}`)
+      }
+      if (expectedSha) {
+        const hash = createHash('sha1')
+        for await (const chunk of createReadStream(part)) hash.update(chunk as Buffer)
+        if (hash.digest('hex') !== expectedSha) {
+          await fs.rm(part, { force: true })
+          throw new Error('hash inválido')
+        }
+      }
+      if (size !== undefined && stat.size === size && written > size) {
+        await fs.rm(part, { force: true })
+        throw new Error('archivo más grande de lo esperado')
+      }
       await fs.rename(part, dest)
       return
     } catch (error) {
       if (signal?.aborted) throw new Error('cancelado')
       lastError = error as Error
-      if (attempt < retries) await new Promise((r) => setTimeout(r, 400 * attempt))
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)))
+      }
     }
   }
   throw new Error(`No se pudo descargar ${url}: ${lastError?.message}`)

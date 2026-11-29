@@ -148,7 +148,7 @@ function nativeArchMatches(name: string): boolean {
   return true
 }
 
-function collectLibraries(version: VersionJson): { classpath: Artifact[]; natives: NativeJob[] } {
+export function collectLibraries(version: VersionJson): { classpath: Artifact[]; natives: NativeJob[] } {
   const classpath: Artifact[] = []
   const natives: NativeJob[] = []
 
@@ -171,9 +171,9 @@ function collectLibraries(version: VersionJson): { classpath: Artifact[]; native
     if (artifact?.url) {
       const path = artifact.path || ''
       if (path.includes('natives-')) {
-        if (nativeArchMatches(lib.name)) {
-          natives.push({ artifact, name: lib.name, exclude: lib.extract?.exclude || [] })
-        }
+        // Formato moderno (1.19+ / 26.x): los nativos van al classpath y LWJGL los carga del JAR.
+        // Extraerlos y quitarlos del classpath rompe `lwjgl.dll` en estas versiones.
+        if (nativeArchMatches(lib.name)) classpath.push(artifact)
       } else {
         classpath.push(artifact)
       }
@@ -212,6 +212,10 @@ function mavenRelative(coordinate: string): string {
 async function extractNatives(jobs: NativeJob[], nativesDir: string): Promise<void> {
   await fs.rm(nativesDir, { recursive: true, force: true })
   await fs.mkdir(nativesDir, { recursive: true })
+  // Las versiones modernas apuntan java.library.path y las rutas de LWJGL/JNA a subcarpetas.
+  for (const sub of ['java', 'jna', 'lwjgl', 'netty']) {
+    await fs.mkdir(join(nativesDir, sub), { recursive: true })
+  }
   for (const job of jobs) {
     const file = artifactPath(job.artifact, job.name)
     if (!(await exists(file))) continue

@@ -57,10 +57,6 @@ function encodePng(width, height, rgba) {
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const mix = (a, b, t) => a + (b - a) * t
-const smooth = (edge0, edge1, x) => {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
-  return t * t * (3 - 2 * t)
-}
 
 function roundedRect(x, y, size, radius) {
   const cx = Math.abs(x - size / 2) - (size / 2 - radius)

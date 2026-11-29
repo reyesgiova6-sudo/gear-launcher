@@ -1,7 +1,7 @@
 {
   "name": "gear-launcher",
   "productName": "GEAR",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "GEAR — Launcher de Minecraft Java optimizado, personalizable y con tienda de mods",
   "main": "./out/main/index.js",
   "author": "reyesgiova6-sudo",
@@ -12,6 +12,11 @@
     "start": "electron-vite preview",
     "build": "npm run typecheck && electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --dir",
     "dist:portable": "npm run dist:dir && node scripts/make-portable.cjs",
@@ -25,7 +30,10 @@
     "selftest:storage": "electron-vite build && electron . --selftest-storage",
     "selftest:skin": "electron-vite build && electron . --selftest-skin",
     "selftest:tray": "electron-vite build && electron . --tray-test",
+    "selftest:libraries": "electron-vite build && electron . --selftest-libraries",
+    "selftest:launch": "electron-vite build && electron . --launch-test",
     "release:prepare": "node scripts/prepare-release.mjs --no-gh",
+    "manifests": "node scripts/make-package-manifests.mjs",
     "dist:setup": "node scripts/build-nsis.mjs",
     "dist:installer": "npm run dist:portable && node scripts/build-nsis.mjs",
     "sign:cert": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-dev-cert.ps1",
@@ -34,9 +42,11 @@
     "smoke": "electron-vite build && electron . --smoke-launch"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/adm-zip": "^0.5.7",
     "@types/node": "^24.3.0",
     "@types/react": "^19.3.0",
@@ -46,8 +56,11 @@
     "electron": "^45.5.0",
     "electron-builder": "^26.0.12",
     "electron-vite": "^6.0.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "lucide-react": "^0.544.0",
     "postcss": "^8.5.6",
+    "prettier": "^3.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -56,6 +69,8 @@
     "tailwindcss": "^3.4.19",
     "three": "^0.187.0",
     "typescript": "^5.9.2",
-    "vite": "^8.4.0"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
