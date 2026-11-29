@@ -34,17 +34,21 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 
 - [x] Manifiestos **winget** y **scoop** generados en cada release.
 
-## 0.4.0 — Lote 2 (rendimiento y funciones)
+## 0.4.0 — completado
+
+- [x] **Smart App Control**: el instalador por script conserva el `GEAR.exe` ya permitido y solo
+      actualiza `app.asar`.
+- [x] **Duplicar instancia**.
+- [x] **Exportar/importar instancia** en ZIP.
+- [x] **Backups de mundos** con crear, restaurar y eliminar.
+- [x] **Lista blanca de dominios** en enlaces externos.
+
+## 0.5.0 — Lote 3 (rendimiento y funciones)
 
 - [ ] **Modo extremo**: cerrar GEAR al jugar (0 MB) y reabrir al salir con un vigilante ligero.
 - [ ] **Virtualizar listas** (tienda, instancias, mods) y cachear iconos/avatares en disco.
-- [ ] **Varias cuentas** con cambio rápido, refresco de token y avatar.
-- [ ] **Importar/exportar instancia** (`.mrpack` o ZIP) y duplicar instancia.
+- [ ] **Varias cuentas** con cambio rápido en la barra lateral.
 - [ ] **Actualizar mods instalados**, dependencias y conflictos/duplicados.
-- [ ] **Backups automáticos de mundos** antes de instalar modpacks, con restaurar.
-
-## 0.5.0 — Lote 3 (experiencia y calidad)
-
 - [ ] **Lista de servidores** con ping, MOTD y jugadores online.
 - [ ] **Galería de capturas** y gestión de shaders/texturas.
 - [ ] **i18n ES/EN**, atajos de teclado y accesibilidad.

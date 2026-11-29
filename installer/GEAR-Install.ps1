@@ -3,7 +3,8 @@ param(
   [string]$ZipPath = "",
   [switch]$NoShortcuts,
   [switch]$NoRegistry,
-  [switch]$NoLaunch
+  [switch]$NoLaunch,
+  [switch]$ForceExe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,8 +61,30 @@ try {
       Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 600
 
+    # Conserva el GEAR.exe existente: si Smart App Control ya lo permite, reemplazarlo por otro
+    # ejecutable sin firmar haría que Windows lo bloqueara. Solo se actualiza el código (app.asar).
+    $existingExe = Join-Path $InstallDir 'GEAR.exe'
+    $backupExe = $null
+    if ((Test-Path -LiteralPath $existingExe) -and -not $ForceExe) {
+      $backupExe = Join-Path $env:TEMP ('GEAR-exe-' + [guid]::NewGuid().ToString('N') + '.exe')
+      Copy-Item -LiteralPath $existingExe -Destination $backupExe -Force
+      Write-Step 'Conservando el ejecutable actual para evitar bloqueos de Windows...'
+    }
+
     Get-ChildItem -LiteralPath $InstallDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Copy-Item -Path (Join-Path $sourcePath '*') -Destination $InstallDir -Recurse -Force
+
+    if ($backupExe -and (Test-Path -LiteralPath $backupExe)) {
+      Copy-Item -LiteralPath $backupExe -Destination $existingExe -Force
+      Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
+    } else {
+      $sac = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name 'VerifiedAndReputablePolicyState' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+      if ($sac -eq 1) {
+        Write-Host ""
+        Write-Host "  Aviso: Smart App Control esta activado y GEAR.exe no esta firmado." -ForegroundColor Yellow
+        Write-Host "  Si Windows lo bloquea, usa una version firmada o desactiva SAC manualmente." -ForegroundColor Yellow
+      }
+    }
 
     $version = 'desconocida'
     $versionFile = Join-Path $InstallDir 'version.txt'

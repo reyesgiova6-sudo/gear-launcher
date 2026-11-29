@@ -2,6 +2,25 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.4.0 — 2026-11-29
+
+### Corregido
+
+- **Smart App Control**: el instalador por script conserva tu `GEAR.exe` actual (el que Windows ya
+  permite) y solo actualiza el código (`app.asar`), evitando el bloqueo del ejecutable nuevo.
+- **Instalador NSIS**: actualiza en el mismo sitio y conserva el ejecutable existente.
+- El actualizador automático nunca reemplaza `GEAR.exe`, así que no vuelve a pasar por SAC.
+
+### Añadido
+
+- **Duplicar instancia** con sus mods, configs y mundos.
+- **Exportar/importar instancia** en un ZIP con metadatos.
+- **Backups de mundos**: crear, listar, restaurar y borrar, con copia automática antes de restaurar.
+- **Lista blanca de dominios** para abrir enlaces externos de forma segura.
+
+> Smart App Control sigue bloqueando el `setup.exe` sin firmar en instalaciones nuevas. Para eso
+> hace falta firma real (SignPath/Certum); el instalador por script es la alternativa.
+
 ## 0.3.0 — 2026-11-29
 
 ### Corregido (importante)

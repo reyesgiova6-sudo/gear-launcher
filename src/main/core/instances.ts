@@ -1,10 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
+import AdmZip from 'adm-zip'
 import { getConfig, mutateConfig, saveConfig } from './store'
-import { instanceDir } from './paths'
+import { instanceDir, paths } from './paths'
+import { exists } from './download'
 import { loaderVersionId } from './meta'
-import type { Instance, LoaderType, ModFile, WorldInfo, CreateInstanceInput } from '../../shared/types'
+import type {
+  BackupInfo,
+  Instance,
+  LoaderType,
+  ModFile,
+  WorldInfo,
+  CreateInstanceInput
+} from '../../shared/types'
 
 const COLORS = ['#8b5cf6', '#22d3ee', '#f472b6', '#34d399', '#f59e0b', '#60a5fa', '#fb7185']
 const EMOJIS = ['⚡', '🔥', '🌌', '🗿', '🐉', '🛡️', '💎', '🌿', '👑', '🧪']
@@ -71,6 +80,90 @@ export async function deleteInstance(id: string): Promise<void> {
     config.instances = config.instances.filter((i) => i.id !== id)
   })
   await fs.rm(instanceDir(id), { recursive: true, force: true })
+}
+
+export async function duplicateInstance(id: string): Promise<Instance> {
+  const config = await getConfig()
+  const source = config.instances.find((instance) => instance.id === id)
+  if (!source) throw new Error('La instancia no existe')
+
+  const copy: Instance = {
+    ...source,
+    id: randomUUID(),
+    name: `${source.name} (copia)`,
+    createdAt: Date.now(),
+    lastPlayedAt: undefined,
+    playtimeMs: 0
+  }
+  config.instances.push(copy)
+  await saveConfig(config)
+  await fs.cp(instanceDir(id), instanceDir(copy.id), { recursive: true })
+  return copy
+}
+
+export async function exportInstance(id: string, dest: string): Promise<string> {
+  const instance = await getInstance(id)
+  const zip = new AdmZip()
+  const meta = {
+    format: 'gear-instance',
+    version: 1,
+    name: instance.name,
+    mcVersion: instance.mcVersion,
+    loader: instance.loader,
+    color: instance.color,
+    emoji: instance.emoji,
+    ramMb: instance.ramMb,
+    jvmArgs: instance.jvmArgs,
+    notes: instance.notes || ''
+  }
+  zip.addFile('gear-instance.json', Buffer.from(JSON.stringify(meta, null, 2), 'utf8'))
+  zip.addLocalFolder(instanceDir(id))
+  zip.writeZip(dest)
+  return dest
+}
+
+export async function importInstance(zipPath: string): Promise<Instance> {
+  const zip = new AdmZip(zipPath)
+  const entry = zip.getEntry('gear-instance.json')
+  if (!entry) throw new Error('El ZIP no contiene una instancia de GEAR')
+
+  let meta: {
+    name?: string
+    mcVersion?: string
+    loader?: { type?: LoaderType; version?: string }
+    color?: string
+    emoji?: string
+    ramMb?: number
+    jvmArgs?: string
+  }
+  try {
+    meta = JSON.parse(entry.getData().toString('utf8'))
+  } catch {
+    throw new Error('El archivo de la instancia está dañado')
+  }
+  if (!meta.mcVersion) throw new Error('La instancia no indica la versión de Minecraft')
+
+  const instance = await createInstance({
+    name: `${meta.name || 'Instancia importada'} (importada)`,
+    mcVersion: meta.mcVersion,
+    loader: meta.loader?.type || 'vanilla',
+    loaderVersion: meta.loader?.version,
+    color: meta.color,
+    emoji: meta.emoji,
+    ramMb: meta.ramMb,
+    jvmArgs: meta.jvmArgs
+  })
+
+  const base = instanceDir(instance.id)
+  for (const item of zip.getEntries()) {
+    if (item.isDirectory || item.entryName === 'gear-instance.json') continue
+    // Evita zip-slip: todo debe quedar dentro de la carpeta de la instancia.
+    const target = join(base, item.entryName)
+    if (target !== base && !target.startsWith(base + sep)) continue
+    await fs.mkdir(dirname(target), { recursive: true })
+    await fs.writeFile(target, item.getData())
+  }
+  return instance
 }
 
 export async function addPlaytime(id: string, ms: number): Promise<void> {
@@ -149,4 +242,90 @@ export async function directorySize(path: string): Promise<number> {
     /* ignore */
   }
   return total
+}
+
+// ---------------------------------------------------------------------------
+// Backups de mundos
+// ---------------------------------------------------------------------------
+
+function backupDir(instanceId: string): string {
+  return join(paths.backups, instanceId)
+}
+
+function safeLabel(label: string): string {
+  return (
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 30) || 'manual'
+  )
+}
+
+export async function listBackups(instanceId: string): Promise<BackupInfo[]> {
+  const dir = backupDir(instanceId)
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    const backups: BackupInfo[] = []
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
+      const stat = await fs.stat(join(dir, entry.name))
+      backups.push({ name: entry.name, size: stat.size, createdAt: stat.mtimeMs })
+    }
+    return backups.sort((a, b) => b.createdAt - a.createdAt)
+  } catch {
+    return []
+  }
+}
+
+export async function createWorldBackup(instanceId: string, label = 'manual'): Promise<BackupInfo> {
+  const worlds = await listWorlds(instanceId)
+  if (worlds.length === 0) throw new Error('Esta instancia todavía no tiene mundos')
+
+  const dir = backupDir(instanceId)
+  await fs.mkdir(dir, { recursive: true })
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[:T]/g, '-')
+    .replace(/\..+$/, '')
+  const name = `${stamp}-${safeLabel(label)}.zip`
+  const zip = new AdmZip()
+  zip.addLocalFolder(join(instanceDir(instanceId), 'saves'), 'saves')
+  zip.writeZip(join(dir, name))
+  const stat = await fs.stat(join(dir, name))
+  return { name, size: stat.size, createdAt: stat.mtimeMs }
+}
+
+export async function restoreWorldBackup(instanceId: string, name: string): Promise<void> {
+  if (!name.toLowerCase().endsWith('.zip') || name.includes('/') || name.includes('\\')) {
+    throw new Error('Nombre de backup no válido')
+  }
+  const file = join(backupDir(instanceId), name)
+  if (!(await exists(file))) throw new Error('El backup ya no existe')
+
+  // Copia de seguridad del estado actual antes de sobrescribir.
+  try {
+    await createWorldBackup(instanceId, 'antes-de-restaurar')
+  } catch {
+    /* no había mundos */
+  }
+
+  const saves = join(instanceDir(instanceId), 'saves')
+  await fs.mkdir(saves, { recursive: true })
+  const zip = new AdmZip(file)
+  for (const item of zip.getEntries()) {
+    if (item.isDirectory) continue
+    const relative = item.entryName.replace(/^saves[\\/]/i, '')
+    const target = join(saves, relative)
+    if (target !== saves && !target.startsWith(saves + sep)) continue
+    await fs.mkdir(dirname(target), { recursive: true })
+    await fs.writeFile(target, item.getData())
+  }
+}
+
+export async function deleteWorldBackup(instanceId: string, name: string): Promise<void> {
+  if (!name.toLowerCase().endsWith('.zip') || name.includes('/') || name.includes('\\')) {
+    throw new Error('Nombre de backup no válido')
+  }
+  await fs.rm(join(backupDir(instanceId), name), { force: true })
 }

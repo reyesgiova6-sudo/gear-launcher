@@ -117,6 +117,12 @@ export interface LocalSkin {
   dataUrl: string
 }
 
+export interface BackupInfo {
+  name: string
+  size: number
+  createdAt: number
+}
+
 export interface UpdateInfo {
   version: string
   notes: string

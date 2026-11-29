@@ -45,6 +45,9 @@ export const paths = {
   },
   get runtimes(): string {
     return join(contentRoot, 'runtimes')
+  },
+  get backups(): string {
+    return join(contentRoot, 'backups')
   }
 }
 

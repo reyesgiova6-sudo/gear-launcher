@@ -5,6 +5,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { registerIpc, clearMainWindow, setMainWindow } from './ipc'
 import { logBus } from './core/logbus'
+import { isAllowedExternalUrl } from './core/links'
 import { buildLaunchArgs, getGameStatus, isGameRunning, launchInstance, onGameStatus, stopGame } from './core/launch'
 import { ensureVersion, fetchVanillaVersionJson, collectLibraries, resolveVersionChain } from './core/mojang'
 import { prepareModdedVersion } from './core/loaders'
@@ -76,7 +77,7 @@ function createWindow(): BrowserWindow {
   win.once('ready-to-show', () => win.show())
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    if (isAllowedExternalUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -85,7 +86,7 @@ function createWindow(): BrowserWindow {
     if (devUrl && url.startsWith(devUrl)) return
     if (url.startsWith('file://')) return
     event.preventDefault()
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    if (isAllowedExternalUrl(url)) void shell.openExternal(url)
   })
 
   win.webContents.on('before-input-event', (_event, input) => {

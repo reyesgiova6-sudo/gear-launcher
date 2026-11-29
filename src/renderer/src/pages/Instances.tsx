@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import {
+  Archive,
   Boxes,
   Check,
   FolderOpen,
   Loader2,
+  MoreVertical,
   Play,
   Plus,
   Settings2,
   Trash2,
   Package,
-  RefreshCw
+  RefreshCw,
+  Upload
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../state/AppContext'
 import { Modal } from '../components/Modal'
 import { Combobox } from '../components/Combobox'
@@ -18,6 +22,7 @@ import { Toggle } from '../components/Toggle'
 import {
   LOADER_COLOR,
   LOADER_LABEL,
+  type BackupInfo,
   type Instance,
   type LoaderType,
   type LoaderVersion,
@@ -37,7 +42,45 @@ export function InstancesPage() {
   const [editing, setEditing] = useState<Instance | null>(null)
   const [modsFor, setModsFor] = useState<Instance | null>(null)
   const [deleting, setDeleting] = useState<Instance | null>(null)
+  const [actionsFor, setActionsFor] = useState<Instance | null>(null)
+  const [backupsFor, setBackupsFor] = useState<Instance | null>(null)
+  const [importing, setImporting] = useState(false)
   const handledFocus = useRef<string | undefined>(undefined)
+
+  async function importInstance(): Promise<void> {
+    try {
+      setImporting(true)
+      const created = await window.gear.instances.import()
+      if (!created) return
+      await refresh()
+      toast(`Instancia «${created.name}» importada`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function duplicateInstance(instance: Instance): Promise<void> {
+    try {
+      setActionsFor(null)
+      const copy = await window.gear.instances.duplicate(instance.id)
+      await refresh()
+      toast(`Instancia duplicada: «${copy.name}»`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  async function exportInstance(instance: Instance): Promise<void> {
+    try {
+      setActionsFor(null)
+      const path = await window.gear.instances.export(instance.id)
+      if (path) toast('Instancia exportada correctamente', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
 
   useEffect(() => {
     window.gear.versions
@@ -65,12 +108,25 @@ export function InstancesPage() {
             Cada instancia tiene sus propios mods, mundos y ajustes.
           </p>
         </div>
-        <button onClick={() => setFormOpen(true)} className="btn btn-primary px-3.5 py-2 text-xs"
-          data-action="new-instance"
-        >
-          <Plus size={15} />
-          Nueva instancia
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => void importInstance()}
+            disabled={importing}
+            className="btn btn-ghost px-3.5 py-2 text-xs"
+            title="Importar una instancia exportada de GEAR"
+          >
+            {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+            Importar
+          </button>
+          <button
+            onClick={() => setFormOpen(true)}
+            className="btn btn-primary px-3.5 py-2 text-xs"
+            data-action="new-instance"
+          >
+            <Plus size={15} />
+            Nueva instancia
+          </button>
+        </div>
       </div>
 
       {instances.length === 0 ? (
@@ -160,18 +216,11 @@ export function InstancesPage() {
                       <FolderOpen size={14} />
                     </button>
                     <button
-                      onClick={() => setEditing(instance)}
-                      title="Editar"
+                      onClick={() => setActionsFor(instance)}
+                      title="Más acciones"
                       className="rounded-lg border border-white/10 bg-white/5 p-2 text-white/55 transition hover:bg-white/10 hover:text-white"
                     >
-                      <Settings2 size={14} />
-                    </button>
-                    <button
-                      onClick={() => setDeleting(instance)}
-                      title="Eliminar"
-                      className="rounded-lg border border-white/10 bg-white/5 p-2 text-rose-300/60 transition hover:bg-rose-500/15 hover:text-rose-300"
-                    >
-                      <Trash2 size={14} />
+                      <MoreVertical size={14} />
                     </button>
                   </div>
                 </div>
@@ -222,6 +271,66 @@ export function InstancesPage() {
           onClose={() => setModsFor(null)}
           onBrowse={() => setModsFor(null)}
         />
+      )}
+
+      {actionsFor && (
+        <Modal
+          open
+          onClose={() => setActionsFor(null)}
+          size="md"
+          title={actionsFor.name}
+          subtitle="Acciones de la instancia"
+        >
+          <div className="grid gap-2">
+            <ActionRow
+              icon={Settings2}
+              label="Editar"
+              description="Nombre, versión, RAM y Java."
+              onClick={() => {
+                const target = actionsFor
+                setActionsFor(null)
+                setEditing(target)
+              }}
+            />
+            <ActionRow
+              icon={Archive}
+              label="Duplicar"
+              description="Copia la instancia con sus mods y mundos."
+              onClick={() => void duplicateInstance(actionsFor)}
+            />
+            <ActionRow
+              icon={Upload}
+              label="Exportar a ZIP"
+              description="Comparte o guarda la instancia completa."
+              onClick={() => void exportInstance(actionsFor)}
+            />
+            <ActionRow
+              icon={Boxes}
+              label="Mundos y backups"
+              description="Crea y restaura copias de seguridad."
+              onClick={() => {
+                const target = actionsFor
+                setActionsFor(null)
+                setBackupsFor(target)
+              }}
+            />
+            <ActionRow
+              icon={Trash2}
+              label="Eliminar"
+              description="Borra la instancia y sus archivos."
+              danger
+              onClick={() => {
+                const target = actionsFor
+                setActionsFor(null)
+                setDeleting(target)
+              }}
+            />
+          </div>
+        </Modal>
+      )}
+
+      {backupsFor && (
+        <BackupsModal instance={backupsFor} onClose={() => setBackupsFor(null)} />
       )}
 
       {deleting && (
@@ -691,6 +800,191 @@ function ModsModal({
             Instalar mods
           </button>
         </div>
+      </div>
+    </Modal>
+  )
+}
+
+function ActionRow({
+  icon: Icon,
+  label,
+  description,
+  danger,
+  onClick
+}: {
+  icon: LucideIcon
+  label: string
+  description: string
+  danger?: boolean
+  onClick: () => void
+}): ReactElement {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.06]',
+        danger && 'hover:border-rose-400/30 hover:bg-rose-500/[0.06]'
+      )}
+    >
+      <span
+        className={cn(
+          'grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/5 text-white/50',
+          danger && 'text-rose-300/70'
+        )}
+      >
+        <Icon size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cn('block text-[12.5px] font-semibold text-white/80', danger && 'text-rose-200/80')}>
+          {label}
+        </span>
+        <span className="mt-0.5 block text-[10.5px] leading-relaxed text-white/30">{description}</span>
+      </span>
+    </button>
+  )
+}
+
+function BackupsModal({
+  instance,
+  onClose
+}: {
+  instance: Instance
+  onClose: () => void
+}): ReactElement {
+  const { toast } = useApp()
+  const [items, setItems] = useState<BackupInfo[]>([])
+  const [busy, setBusy] = useState(false)
+  const [confirmRestore, setConfirmRestore] = useState<string | null>(null)
+
+  const load = async (): Promise<void> => {
+    try {
+      setItems(await window.gear.backups.list(instance.id))
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instance.id])
+
+  async function create(): Promise<void> {
+    try {
+      setBusy(true)
+      await window.gear.backups.create(instance.id, 'manual')
+      await load()
+      toast('Backup de mundos creado', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function restore(name: string): Promise<void> {
+    try {
+      setBusy(true)
+      await window.gear.backups.restore(instance.id, name)
+      setConfirmRestore(null)
+      await load()
+      toast('Mundos restaurados', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(name: string): Promise<void> {
+    try {
+      await window.gear.backups.remove(instance.id, name)
+      await load()
+      toast('Backup eliminado', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={`Mundos de ${instance.name}`}
+      subtitle="Copias de seguridad de tus partidas"
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+          <p className="max-w-[340px] text-[10.5px] leading-relaxed text-white/35">
+            Los backups se guardan fuera de la instancia. Al restaurar se sobrescriben los mundos con
+            el mismo nombre y antes se crea una copia automática.
+          </p>
+          <button
+            onClick={() => void create()}
+            disabled={busy}
+            className="btn btn-primary shrink-0 px-3.5 py-2 text-[11px]"
+          >
+            {busy ? <Loader2 size={13} className="animate-spin" /> : <Archive size={13} />}
+            Crear backup
+          </button>
+        </div>
+
+        {items.length === 0 ? (
+          <p className="py-8 text-center text-[11.5px] text-white/35">
+            Todavía no hay backups. Crea uno antes de cambiar mods o actualizar.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {items.map((backup) => (
+              <div
+                key={backup.name}
+                className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5"
+              >
+                <Archive size={15} className="shrink-0 text-[var(--accent)]/70" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[11.5px] font-medium text-white/75">{backup.name}</p>
+                  <p className="text-[10px] text-white/30">
+                    {new Date(backup.createdAt).toLocaleString()} · {formatBytes(backup.size)}
+                  </p>
+                </div>
+                {confirmRestore === backup.name ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      onClick={() => void restore(backup.name)}
+                      disabled={busy}
+                      className="btn btn-danger px-2.5 py-1.5 text-[10px]"
+                    >
+                      Confirmar
+                    </button>
+                    <button
+                      onClick={() => setConfirmRestore(null)}
+                      className="text-[10px] text-white/35 hover:text-white"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      onClick={() => setConfirmRestore(backup.name)}
+                      className="rounded-lg px-2.5 py-1.5 text-[10.5px] font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)]/10"
+                    >
+                      Restaurar
+                    </button>
+                    <button
+                      onClick={() => void remove(backup.name)}
+                      title="Eliminar backup"
+                      className="rounded-lg p-1.5 text-white/30 transition hover:bg-rose-500/10 hover:text-rose-300"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Modal>
   )

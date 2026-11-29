@@ -46,12 +46,21 @@ const api: GearApi = {
     create: (input) => ipcRenderer.invoke('instances:create', input),
     update: (id, patch) => ipcRenderer.invoke('instances:update', id, patch),
     remove: (id) => ipcRenderer.invoke('instances:remove', id),
+    duplicate: (id) => ipcRenderer.invoke('instances:duplicate', id),
+    export: (id) => ipcRenderer.invoke('instances:export', id),
+    import: () => ipcRenderer.invoke('instances:import'),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
     toggleMod: (id, fileName) => ipcRenderer.invoke('instances:toggleMod', id, fileName),
     removeMod: (id, fileName) => ipcRenderer.invoke('instances:removeMod', id, fileName),
     worlds: (id) => ipcRenderer.invoke('instances:worlds', id),
     open: (id, sub) => ipcRenderer.invoke('instances:open', id, sub),
     size: (id) => ipcRenderer.invoke('instances:size', id)
+  },
+  backups: {
+    list: (id) => ipcRenderer.invoke('backups:list', id),
+    create: (id, label) => ipcRenderer.invoke('backups:create', id, label),
+    restore: (id, name) => ipcRenderer.invoke('backups:restore', id, name),
+    remove: (id, name) => ipcRenderer.invoke('backups:delete', id, name)
   },
   game: {
     launch: (id) => ipcRenderer.invoke('game:launch', id),

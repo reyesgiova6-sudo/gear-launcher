@@ -1,21 +1,19 @@
-## GEAR 0.3.0
+## GEAR 0.4.0
 
-> **Si vienes de 0.2.x, instala esta versión una vez a mano.** El actualizador de 0.2.x tenía un bug
-> de Electron (`Invalid package`) que impedía descargar la actualización. A partir de 0.3.0 las
-> siguientes se aplican solas.
+> **Si Smart App Control bloquea el `setup.exe`:** usa **`GEAR-0.4.0-installer.zip`**. Conserva tu
+> `GEAR.exe` actual (el que Windows ya permite) y solo actualiza el código. Cierra GEAR antes.
+> El `setup.exe` sigue sin firmar; Smart App Control lo bloqueará en instalaciones nuevas.
 
 ### Corregido
 
-- **Actualizador automático reparado**: escribe el ASAR con `original-fs`, valida el paquete, espera
-  al script, hace rollback si la versión nueva no arranca y nunca cierra GEAR si falta PowerShell.
-- **Minecraft 26.x / 1.21.9+**: los nativos de LWJGL se cargan desde el classpath; ya no crashea con
-  `Failed to locate library: lwjgl.dll`.
-- **Instalador in-place**: actualiza la copia existente sin pedir carpeta ni duplicar la instalación.
+- **Actualizar sin perder el ejecutable permitido**: el instalador por script conserva tu `GEAR.exe`
+  y reemplaza únicamente `resources/app.asar`. Así Smart App Control no vuelve a bloquear GEAR.
+- **Instalador in-place** también en el setup NSIS: no duplica la instalación y conserva el exe.
+- El actualizador automático solo toca `app.asar`, nunca el ejecutable.
 
 ### Nuevo
 
-- **Biblioteca de skins** con varias skins guardadas y cambio en un clic.
-- **Editor de skins 64×64**: pincel, goma, relleno, cuentagotas, paleta, deshacer/rehacer y capas
-  base/exterior.
-- Diagnóstico exportable, manifiestos winget/scoop, tests, CI, validación IPC, Error Boundary,
-  fuentes locales y sandbox del renderer.
+- **Duplicar instancia** con mods, configs y mundos.
+- **Exportar/importar instancia** en ZIP.
+- **Backups de mundos**: crear, restaurar y eliminar; antes de restaurar se guarda una copia.
+- **Lista blanca de dominios** para enlaces externos.

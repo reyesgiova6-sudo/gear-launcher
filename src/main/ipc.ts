@@ -6,11 +6,18 @@ import { getConfig, saveConfig, updateSettings, getAppVersion } from './core/sto
 import { getVersionManifest, getLoaderVersions } from './core/meta'
 import {
   createInstance,
+  createWorldBackup,
   deleteInstance,
+  deleteWorldBackup,
   directorySize,
+  duplicateInstance,
+  exportInstance,
+  importInstance,
+  listBackups,
   listInstances,
   listMods,
   listWorlds,
+  restoreWorldBackup,
   toggleMod,
   updateInstance
 } from './core/instances'
@@ -42,6 +49,7 @@ import { cancelMicrosoftLogin, openMicrosoftLogin } from './core/microsoft-windo
 import { installContent, installModpack, installPerformance, searchProjects, getProject, getProjectVersions } from './core/modrinth'
 import { logBus } from './core/logbus'
 import { createDiagnosticZip } from './core/diagnostics'
+import { isAllowedExternalUrl } from './core/links'
 import {
   createInstanceSchema,
   folderSchema,
@@ -188,7 +196,7 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('app:openExternal', async (_event, url: string) => {
-    if (!/^https?:\/\//i.test(url)) throw new Error('URL no permitida')
+    if (!isAllowedExternalUrl(url)) throw new Error('Ese enlace no está permitido por seguridad')
     await shell.openExternal(url)
   })
 
@@ -373,6 +381,55 @@ export function registerIpc(): void {
   })
   ipcMain.handle('instances:size', async (_event, rawId) =>
     directorySize(instanceDir(parseInput(idSchema, rawId)))
+  )
+
+  ipcMain.handle('instances:duplicate', async (_event, rawId) =>
+    duplicateInstance(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('instances:export', async (_event, rawId) => {
+    const id = parseInput(idSchema, rawId)
+    const config = await getConfig()
+    const instance = config.instances.find((item) => item.id === id)
+    if (!instance) throw new Error('La instancia no existe')
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exportar instancia',
+      defaultPath: `${instance.name}.gear.zip`,
+      filters: [{ name: 'Instancia GEAR', extensions: ['zip'] }]
+    }
+    const win = windowRef()
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    return exportInstance(id, result.filePath)
+  })
+
+  ipcMain.handle('instances:import', async () => {
+    const options: Electron.OpenDialogOptions = {
+      title: 'Importar instancia de GEAR',
+      properties: ['openFile'],
+      filters: [{ name: 'Instancia GEAR', extensions: ['zip'] }]
+    }
+    const win = windowRef()
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (result.canceled || !result.filePaths[0]) return null
+    return importInstance(result.filePaths[0])
+  })
+
+  ipcMain.handle('backups:list', async (_event, rawId) => listBackups(parseInput(idSchema, rawId)))
+
+  ipcMain.handle('backups:create', async (_event, rawId, rawLabel) =>
+    createWorldBackup(
+      parseInput(idSchema, rawId),
+      parseInput(optionalNameSchema, rawLabel || 'manual')
+    )
+  )
+
+  ipcMain.handle('backups:restore', async (_event, rawId, rawName) =>
+    restoreWorldBackup(parseInput(idSchema, rawId), parseInput(safeFileNameSchema, rawName))
+  )
+
+  ipcMain.handle('backups:delete', async (_event, rawId, rawName) =>
+    deleteWorldBackup(parseInput(idSchema, rawId), parseInput(safeFileNameSchema, rawName))
   )
 
   ipcMain.handle('game:status', () => getGameStatus())

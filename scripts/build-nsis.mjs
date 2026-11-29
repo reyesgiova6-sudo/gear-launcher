@@ -100,7 +100,13 @@ Section "GEAR Launcher" SecMain
     Abort
   \${EndIf}
   SetOutPath "$INSTDIR"
-  File /r "${payload.replace(/\\/g, '\\\\')}\\*.*"
+  IfFileExists "$INSTDIR\\GEAR.exe" keep_exe install_new
+  keep_exe:
+    File /r /x GEAR.exe "${payload.replace(/\\/g, '\\\\')}\\*.*"
+    Goto files_done
+  install_new:
+    File /r "${payload.replace(/\\/g, '\\\\')}\\*.*"
+  files_done:
 
   WriteUninstaller "$INSTDIR\\Uninstall.exe"
 

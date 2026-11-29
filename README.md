@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.3.0-8b5cf6?style=for-the-badge" alt="Versión" />
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.0-8b5cf6?style=for-the-badge" alt="Versión" />
   <img src="https://img.shields.io/badge/licencia-MIT-22d3ee?style=for-the-badge" alt="Licencia" />
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-34d399?style=for-the-badge" alt="Windows" />
   <img src="https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge" alt="Electron" />
@@ -64,7 +64,7 @@ Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
 ### Instalador sin avisos de certificado (recomendado por ahora)
 
-1. Descarga **`GEAR-0.3.0-installer.zip`**.
+1. Descarga **`GEAR-0.4.0-installer.zip`**.
 2. Extráelo y ejecuta **`GEAR-Install.cmd`**.
 3. Descarga e instala la última versión en `%LOCALAPPDATA%\Programs\GEAR`, crea accesos directos y
    aparece en **Agregar o quitar programas**.
@@ -72,14 +72,14 @@ Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
 ### Instalador clásico (setup.exe)
 
-Descarga **`GEAR-0.3.0-setup.exe`** y ejecútalo. Es el instalador NSIS con accesos directos y
+Descarga **`GEAR-0.4.0-setup.exe`** y ejecútalo. Es el instalador NSIS con accesos directos y
 desinstalador. Mientras no haya un certificado de firma real configurado, Windows puede mostrar
 SmartScreen (“editor desconocido”). Para evitarlo, usa el instalador por script o configura
 **SignPath / Azure Trusted Signing** (ver [SIGNING.md](SIGNING.md)).
 
 ### Versión portable
 
-Descarga **`GEAR-0.3.0-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**. No instala nada.
+Descarga **`GEAR-0.4.0-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**. No instala nada.
 
 > Tus datos viven en `%APPDATA%\GEAR` y la carpeta de contenido se puede cambiar desde
 > **Ajustes → Almacenamiento**. Instalar o actualizar no borra instancias, mods ni mundos.
@@ -92,8 +92,8 @@ Descarga **`GEAR-0.3.0-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**.
 
 ## Actualizaciones automáticas
 
-> **Si vienes de 0.2.x, instala 0.3.0 una vez a mano.** El actualizador anterior fallaba con
-> «Invalid package»; a partir de 0.3.0 las siguientes versiones se aplican solas.
+> **Si vienes de 0.2.x, instala 0.4.0 una vez a mano.** El actualizador anterior fallaba con
+> «Invalid package»; a partir de 0.4.0 las siguientes versiones se aplican solas.
 
 GEAR revisa GitHub Releases al arrancar. Cuando hay una versión nueva:
 
@@ -126,6 +126,22 @@ GEAR está pensado para no estorbar mientras juegas:
 > flags Aikar/G1GC, elige Java adecuado y ofrece el pack de rendimiento (Sodium, Lithium, etc.). El
 > consumo del launcher sí baja en modo bandeja, pero Electron mantiene procesos base (GPU y red)
 > mientras está en la bandeja; para un consumo mínimo absoluto habría que migrar a Tauri/Qt.
+
+### Si Smart App Control bloquea el setup.exe
+
+Smart App Control (Windows 11) bloquea ejecutables sin firma de un editor conocido. No es SmartScreen
+y no se salta con «Más información». Soluciones:
+
+1. **Usa el instalador por script** (`GEAR-0.4.0-installer.zip`). Si ya tienes GEAR instalado,
+   conserva tu `GEAR.exe` actual —el que Windows ya permite— y solo actualiza el código (`app.asar`).
+   Es la vía recomendada para actualizar.
+2. **Desactiva Smart App Control** manualmente en Ajustes → Privacidad y seguridad → Seguridad de
+   Windows → Control de aplicaciones y navegador. Es irreversible sin restablecer Windows.
+3. La solución definitiva es **firmar el ejecutable** con un certificado de confianza
+   (SignPath/Certum/Azure Trusted Signing); ver [SIGNING.md](SIGNING.md).
+
+> El actualizador automático **solo reemplaza `app.asar`**, nunca `GEAR.exe`, así que una vez
+> instalada la 0.4.0 las siguientes versiones no vuelven a pasar por Smart App Control.
 
 ## Firma y confianza
 

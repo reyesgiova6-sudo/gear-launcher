@@ -1,6 +1,7 @@
 import type {
   Account,
   AppConfig,
+  BackupInfo,
   ContentType,
   CreateInstanceInput,
   GameStatus,
@@ -103,12 +104,21 @@ export interface GearApi {
     create(input: CreateInstanceInput): Promise<Instance>
     update(id: string, patch: Partial<Instance>): Promise<Instance>
     remove(id: string): Promise<void>
+    duplicate(id: string): Promise<Instance>
+    export(id: string): Promise<string | null>
+    import(): Promise<Instance | null>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>
     worlds(id: string): Promise<WorldInfo[]>
     open(id: string, sub?: string): Promise<void>
     size(id: string): Promise<number>
+  }
+  backups: {
+    list(id: string): Promise<BackupInfo[]>
+    create(id: string, label?: string): Promise<BackupInfo>
+    restore(id: string, name: string): Promise<void>
+    remove(id: string, name: string): Promise<void>
   }
   game: {
     launch(id: string): Promise<void>
