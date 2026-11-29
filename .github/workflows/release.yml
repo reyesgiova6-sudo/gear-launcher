@@ -40,6 +40,72 @@ jobs:
       - name: Build portable
         run: npm run dist:portable
 
+      - name: Stage app executable for signing
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/sign-app | Out-Null
+          Copy-Item dist/GEAR-portable/GEAR.exe dist/sign-app/GEAR.exe -Force
+
+      - name: Upload unsigned app executable
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: dist/sign-app/GEAR.exe
+
+      - name: Sign app with SignPath (optional)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signpath-app
+
+      - name: Apply app signature
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem dist/signpath-app -Filter '*.exe' -Recurse | Select-Object -First 1
+          if (-not $signed) { throw 'SignPath no devolvió GEAR.exe firmado.' }
+          Copy-Item $signed.FullName dist/GEAR-portable/GEAR.exe -Force
+          (Get-AuthenticodeSignature dist/GEAR-portable/GEAR.exe) | Format-List Status, SignerCertificate
+
+      - name: Sign app with Azure Trusted Signing (optional)
+        if: vars.AZURE_TRUSTED_SIGNING_ENDPOINT != '' && vars.SIGNPATH_ORGANIZATION_ID == ''
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: dist/GEAR-portable
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign app with PFX (optional)
+        if: vars.SIGNPATH_ORGANIZATION_ID == '' && vars.AZURE_TRUSTED_SIGNING_ENDPOINT == ''
+        shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT_BASE64) {
+            Write-Host "Sin certificado configurado; GEAR.exe queda sin firmar."
+            exit 0
+          }
+          [IO.File]::WriteAllBytes("cert.pfx", [Convert]::FromBase64String($env:CERT_BASE64))
+          ./scripts/sign-windows.ps1 -Path dist/GEAR-portable/GEAR.exe -PfxPath cert.pfx -Password $env:CERT_PASSWORD
+          Remove-Item cert.pfx -Force
+
       - name: Build setup installer
         run: node scripts/build-nsis.mjs
 

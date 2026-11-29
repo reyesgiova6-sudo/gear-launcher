@@ -3,6 +3,8 @@
 ## Lo importante
 
 - **No existe un certificado de firma de código gratuito, público y confiable al instante.**
+- **Smart App Control comprueba `GEAR.exe` al abrirlo**, no solo el instalador. Por eso hay que
+  firmar **la app y el setup**; firmar solo el instalador no evita el bloqueo.
 - **No se puede reutilizar el certificado de Prism Launcher**: su clave privada es secreta. Prism firma
   con **Azure Trusted Signing** (un servicio de pago) desde su propia cuenta de Azure.
 - Un certificado **autofirmado** es gratis, pero Windows no lo reconoce en otros equipos y, si se
@@ -12,7 +14,9 @@
   real. Las opciones gratuitas legítimas para open source son **SignPath Foundation** y **Certum
   Open Source**; ambas requieren solicitud y verificación.
 
-El repositorio ya trae el flujo preparado para las tres vías.
+El repositorio ya trae el flujo preparado para las tres vías, incluida la firma de `GEAR.exe`.
+La solicitud de SignPath, con el texto listo para copiar, está en
+**[SIGNPATH_APPLICATION.md](SIGNPATH_APPLICATION.md)**.
 
 ---
 
@@ -27,13 +31,16 @@ firma es reconocida por Windows. Requiere repositorio público, licencia de cód
 3. En SignPath crea:
    - Proyecto: `gear-launcher`
    - Política de firma: `release-signing`
-   - Configuración de artefacto para `.exe`
+   - Configuración de artefacto `gear-app` para **`GEAR.exe`**
+   - Configuración de artefacto `gear-setup` para **`GEAR-*-setup.exe`**
 4. En GitHub → **Settings → Secrets and variables → Actions**:
    - Secret: `SIGNPATH_API_TOKEN`
    - Variables: `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`,
-     `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
-5. El workflow `.github/workflows/release.yml` firma el `setup.exe` automáticamente cuando esas
-   variables existen. La firma queda ligada a la identidad verificada de SignPath Foundation.
+     `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` (setup) y
+     `SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG` (app).
+5. El workflow `.github/workflows/release.yml` firma **`GEAR.exe` antes de crear el portable y el
+   instalador**, y después firma el `setup.exe`. Así Smart App Control acepta tanto la app como el
+   instalador. La firma queda ligada a la identidad verificada de SignPath Foundation.
 
 ## Opción 2 — Azure Trusted Signing (la que usa Prism, de pago)
 
