@@ -1,10 +1,9 @@
-## GEAR 0.2.0
+## GEAR 0.2.1
 
-- **Skins 3D** con rotación, zoom, capas y animaciones.
-- Sube tu skin arrastrando un PNG o con el selector, elige brazos clásicos o slim.
-- Descarga y restablece tu skin desde el launcher.
-- **Actualizaciones automáticas**: se descargan e instalan sin desinstalar ni perder instancias.
-- **Cambia la carpeta de datos** a otro disco con migración y progreso.
-- **Login de Microsoft sin Client ID**: ventana oficial y selección de cuenta.
-- Pack de rendimiento con dependencias automáticas desde Modrinth.
-- Correcciones del flujo de Microsoft y de las rutas de Java.
+- **Instalador** (`setup.exe`) además de la versión portable.
+- **Instalador por script** para equipos con WDAC/AppLocker (`GEAR-Install.cmd`).
+- **Firma Authenticode** preparada: SignPath/Certum para distribución pública y certificado local para pruebas.
+- Las notas de la actualización se ven con **formato Markdown**.
+- **Descargar skin** usa la copia recién subida, sin esperar a Mojang.
+- Checksums `SHA256SUMS.txt` en cada release.
+- Primera actualización automática publicada: GEAR 0.2.0 se actualiza sola a esta versión.

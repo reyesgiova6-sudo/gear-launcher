@@ -1,6 +1,7 @@
 import { Download, ExternalLink, Loader2, Sparkles, X } from 'lucide-react'
 import { useUpdate } from '../state/UpdateContext'
 import { Modal } from './Modal'
+import { Markdown } from './Markdown'
 import { formatBytes } from '../lib/utils'
 
 export function UpdateUI(): React.JSX.Element | null {
@@ -74,9 +75,7 @@ export function UpdateUI(): React.JSX.Element | null {
 
           {info.notes && (
             <div className="max-h-56 overflow-y-auto rounded-xl border border-white/[0.07] bg-black/20 p-3.5">
-              <p className="whitespace-pre-wrap text-[11.5px] leading-relaxed text-white/55">
-                {info.notes}
-              </p>
+              <Markdown>{info.notes}</Markdown>
             </div>
           )}
 

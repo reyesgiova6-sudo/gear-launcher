@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   windows:
@@ -24,8 +25,86 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
       - name: Build portable
         run: npm run dist:portable
+
+      - name: Build setup installer
+        run: node scripts/build-nsis.mjs
+
+      - name: Stage installer for signing
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/sign-input | Out-Null
+          $setup = (Get-ChildItem dist/GEAR-*-setup.exe | Select-Object -First 1).FullName
+          Copy-Item $setup dist/sign-input/GEAR-setup.exe -Force
+
+      - name: Upload unsigned installer
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/sign-input/GEAR-setup.exe
+
+      - name: Sign with SignPath (optional)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signpath-output
+
+      - name: Apply SignPath signature
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem dist/signpath-output -Filter '*.exe' -Recurse | Select-Object -First 1
+          if (-not $signed) { throw 'SignPath no devolvió un instalador firmado.' }
+          Copy-Item $signed.FullName dist/sign-input/GEAR-setup.exe -Force
+
+      - name: Sign with Azure Trusted Signing (optional)
+        if: vars.AZURE_TRUSTED_SIGNING_ENDPOINT != '' && vars.SIGNPATH_ORGANIZATION_ID == ''
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: dist/sign-input
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign with PFX (optional)
+        if: vars.SIGNPATH_ORGANIZATION_ID == '' && vars.AZURE_TRUSTED_SIGNING_ENDPOINT == ''
+        shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT_BASE64) {
+            Write-Host "Sin certificado configurado; el instalador queda sin firmar."
+            exit 0
+          }
+          [IO.File]::WriteAllBytes("cert.pfx", [Convert]::FromBase64String($env:CERT_BASE64))
+          ./scripts/sign-windows.ps1 -Path dist/sign-input/GEAR-setup.exe -PfxPath cert.pfx -Password $env:CERT_PASSWORD
+          Remove-Item cert.pfx -Force
+
+      - name: Apply final installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Copy-Item dist/sign-input/GEAR-setup.exe (Join-Path dist "GEAR-$version-setup.exe") -Force
 
       - name: Prepare release assets
         run: node scripts/prepare-release.mjs --no-gh
@@ -38,5 +117,8 @@ jobs:
           files: |
             dist/release/app.asar
             dist/release/latest.json
+            dist/release/SHA256SUMS.txt
             dist/GEAR-*-portable.zip
+            dist/GEAR-*-installer.zip
+            dist/GEAR-*-setup.exe
           generate_release_notes: true

@@ -281,6 +281,15 @@ export async function resetSkin(accountId: string): Promise<SkinData> {
 }
 
 export async function saveSkinData(accountId: string): Promise<{ name: string; buffer: Buffer } | null> {
+  const account = await resolveAccount(accountId)
+  if (account) {
+    try {
+      const local = await fs.readFile(localSkinPath(account))
+      return { name: `${account.name}-skin.png`, buffer: local }
+    } catch {
+      /* sin copia local */
+    }
+  }
   const data = await loadSkin(accountId)
   if (!data.skin.startsWith('data:image/png;base64,')) return null
   const buffer = Buffer.from(data.skin.split(',')[1], 'base64')

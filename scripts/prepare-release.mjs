@@ -49,10 +49,28 @@ const zip = new AdmZip()
 zip.addLocalFolder(portable)
 zip.writeZip(zipPath)
 
+const installerZip = path.join(root, 'dist', `GEAR-${version}-installer.zip`)
+if (fs.existsSync(installerZip)) fs.rmSync(installerZip, { force: true })
+const installer = new AdmZip()
+installer.addLocalFolder(path.join(root, 'installer'))
+installer.writeZip(installerZip)
+
+const setupPath = path.join(root, 'dist', `GEAR-${version}-setup.exe`)
+const checksumFiles = [targetAsar, zipPath, installerZip]
+if (fs.existsSync(setupPath)) checksumFiles.push(setupPath)
+const sums = checksumFiles
+  .map((file) => `${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}  ${path.basename(file)}`)
+  .join('\n')
+const sumsFile = path.join(releaseDir, 'SHA256SUMS.txt')
+fs.writeFileSync(sumsFile, `${sums}\n`, 'utf8')
+
 console.log(`Versión: ${version}`)
 console.log(`app.asar: ${(buffer.length / 1024).toFixed(1)} KB · sha256 ${sha256.slice(0, 16)}…`)
-console.log(`ZIP: ${zipPath}`)
+console.log(`ZIP portable: ${zipPath}`)
+console.log(`ZIP instalador: ${installerZip}`)
+if (fs.existsSync(setupPath)) console.log(`Instalador: ${setupPath}`)
 console.log(`latest.json: ${latestFile}`)
+console.log(`SHA256SUMS: ${sumsFile}`)
 
 if (noGh) process.exit(0)
 
@@ -66,20 +84,20 @@ try {
 
 if (!ghAvailable) {
   console.log('\nGitHub CLI (gh) no está instalado. Sube los assets manualmente:')
-  console.log(`  gh release create v${version} "${targetAsar}" "${latestFile}" "${zipPath}" --title "GEAR ${version}" --notes-file RELEASE_NOTES.md`)
+  console.log(`  gh release create v${version} "${targetAsar}" "${latestFile}" "${zipPath}" "${installerZip}" "${sumsFile}" --title "GEAR ${version}" --notes-file RELEASE_NOTES.md`)
   process.exit(0)
 }
 
 try {
+  const assets = [targetAsar, latestFile, zipPath, installerZip, sumsFile]
+  if (fs.existsSync(setupPath)) assets.push(setupPath)
   execFileSync(
     'gh',
     [
       'release',
       'create',
       `v${version}`,
-      targetAsar,
-      latestFile,
-      zipPath,
+      ...assets,
       '--title',
       `GEAR ${version}`,
       '--notes-file',

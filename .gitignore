@@ -10,3 +10,7 @@ forge-test.log
 
 p.out
 p.err
+
+certs/
+*.pfx
+*.cer

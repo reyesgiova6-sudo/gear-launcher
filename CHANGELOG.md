@@ -2,6 +2,25 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.2.1 — 2026-11-29
+
+### Añadido
+
+- **Instalador NSIS** (`GEAR-0.2.1-setup.exe`) además del portable.
+- **Instalador por PowerShell** para equipos con WDAC/AppLocker.
+- **Firma Authenticode** con certificado local y flujo para SignPath/Certum.
+- `SHA256SUMS.txt` en cada release.
+
+### Mejorado
+
+- Las notas de actualización se renderizan con Markdown.
+- Descargar skin usa la copia recién subida (sin esperar la propagación de Mojang).
+- Primera actualización automática real desde 0.2.0.
+
+### Corregido
+
+- Nombre del ZIP en la release y algunos textos.
+
 ## 0.2.0 — 2026-11-29
 
 ### Añadido

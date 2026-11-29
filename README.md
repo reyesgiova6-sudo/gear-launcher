@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-8b5cf6?style=for-the-badge" alt="Versión" />
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.2.1-8b5cf6?style=for-the-badge" alt="Versión" />
   <img src="https://img.shields.io/badge/licencia-MIT-22d3ee?style=for-the-badge" alt="Licencia" />
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-34d399?style=for-the-badge" alt="Windows" />
   <img src="https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge" alt="Electron" />
@@ -59,13 +59,30 @@
 
 ## Descargar e instalar
 
-1. Entra en **[Releases](https://github.com/reyesgiova6-sudo/gear-launcher/releases/latest)**.
-2. Descarga **`GEAR-0.2.0-portable.zip`**.
-3. Descomprímelo donde quieras y ejecuta **`GEAR.exe`**.
-4. Abre **Cuenta** e inicia sesión con Microsoft o crea una cuenta offline.
+Todas las versiones están en **[Releases](https://github.com/reyesgiova6-sudo/gear-launcher/releases/latest)**.
+Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
-> Es portable: no requiere instalador. Tus datos viven en `%APPDATA%\GEAR` y la carpeta de contenido
-> se puede cambiar desde **Ajustes → Almacenamiento**.
+### Instalador sin avisos de certificado (recomendado por ahora)
+
+1. Descarga **`GEAR-0.2.1-installer.zip`**.
+2. Extráelo y ejecuta **`GEAR-Install.cmd`**.
+3. Descarga e instala la última versión en `%LOCALAPPDATA%\Programs\GEAR`, crea accesos directos y
+   aparece en **Agregar o quitar programas**.
+4. No muestra el aviso de CA raíz y funciona en equipos con WDAC/AppLocker.
+
+### Instalador clásico (setup.exe)
+
+Descarga **`GEAR-0.2.1-setup.exe`** y ejecútalo. Es el instalador NSIS con accesos directos y
+desinstalador. Mientras no haya un certificado de firma real configurado, Windows puede mostrar
+SmartScreen (“editor desconocido”). Para evitarlo, usa el instalador por script o configura
+**SignPath / Azure Trusted Signing** (ver [SIGNING.md](SIGNING.md)).
+
+### Versión portable
+
+Descarga **`GEAR-0.2.1-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**. No instala nada.
+
+> Tus datos viven en `%APPDATA%\GEAR` y la carpeta de contenido se puede cambiar desde
+> **Ajustes → Almacenamiento**. Instalar o actualizar no borra instancias, mods ni mundos.
 
 ### Requisitos
 
@@ -78,14 +95,38 @@
 GEAR revisa GitHub Releases al arrancar. Cuando hay una versión nueva:
 
 1. Muestra un aviso con las novedades.
-2. Descarga **solo** el `app.asar` firmado por hash SHA-256.
+2. Descarga **solo** el `app.asar` verificado por hash SHA-256.
 3. Espera a que cierres el launcher, reemplaza el código y vuelve a abrirse solo.
 4. **No toca** tus instancias, mods, mundos, cuentas ni ajustes.
 
-También puedes buscar actualizaciones manualmente en **Ajustes → Acerca de GEAR**.
+Funciona igual en la versión instalada y en la portable. También puedes buscar actualizaciones
+manualmente en **Ajustes → Acerca de GEAR**.
 
 > Las actualizaciones de código no cambian Electron. Si una versión futura actualiza Electron o los
-> assets base, descarga el ZIP portable nuevo; tus datos siguen intactos.
+> assets base, descarga el ZIP portable o el instalador nuevo; tus datos siguen intactos.
+
+## Firma y confianza
+
+**No existe un certificado público, gratuito y de confianza inmediata para Windows.** Prism Launcher
+firma con **Azure Trusted Signing**, un servicio de pago, usando su propia clave privada; no se puede
+reutilizar. Para que el `setup.exe` salga firmado como el de Prism hay que configurar un certificado
+real. Las opciones gratuitas legítimas para open source son:
+
+- **SignPath Foundation** — gratis para proyectos open source y con firma reconocida por Windows.
+  Recomendada. El workflow ya está preparado; requiere solicitud y aprobación.
+- **Certum Open Source** — certificado de firma gratuito para proyectos open source.
+
+También está soportado **Azure Trusted Signing** (la vía de Prism, de pago) con el workflow.
+
+Mientras no haya certificado, el **instalador por script** (`GEAR-Install.cmd`) evita el aviso de
+CA raíz y funciona en WDAC. No se instala ningún certificado autofirmado en tu equipo.
+
+Cada release incluye `SHA256SUMS.txt` para verificar la integridad. Instrucciones completas en
+**[SIGNING.md](SIGNING.md)**.
+
+> Un certificado autofirmado solo es válido donde se instala su CA y genera justo el aviso que no
+> queremos. Por eso **no se usa para distribución**. La versión portable conserva el binario
+> original de Electron para funcionar en equipos con WDAC/AppLocker.
 
 ## Skins
 
@@ -137,13 +178,17 @@ node node_modules/electron/install.js
 ### Compilar
 
 ```bash
-npm run dist:portable   # dist/GEAR-portable/GEAR.exe
-npm run dist            # instalador NSIS (requiere firma en equipos con WDAC)
+npm run dist:portable    # dist/GEAR-portable/GEAR.exe
+npm run release:prepare  # ZIP portable + ZIP instalador + latest.json
+
+# Instalador NSIS (en un PC sin WDAC):
+npx electron-builder --win nsis
 ```
 
 La build portable conserva el binario original de Electron, por lo que funciona incluso en equipos
 con **WDAC/AppLocker** que bloquean ejecutables sin firmar. El instalador NSIS necesita un
-certificado de code signing para distribuirse sin advertencias.
+certificado de code signing para distribuirse sin advertencias. En equipos con WDAC usa
+`installer/GEAR-Install.ps1`, que instala la versión portable sin ejecutables nuevos.
 
 ### Publicar una actualización
 
@@ -181,7 +226,8 @@ src/
 │  └─ ipc.ts                 # puente seguro con la interfaz
 ├─ preload/                  # API `window.gear`
 ├─ renderer/                 # React + Tailwind
-└─ shared/                   # tipos y contrato de la API
+├─ shared/                   # tipos y contrato de la API
+└─ installer/                # instalador por PowerShell para WDAC
 ```
 
 ## Pruebas

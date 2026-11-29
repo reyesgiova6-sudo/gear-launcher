@@ -13,6 +13,9 @@ if (!fs.existsSync(source)) {
 fs.rmSync(target, { recursive: true, force: true })
 fs.cpSync(source, target, { recursive: true })
 
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+fs.writeFileSync(path.join(target, 'version.txt'), pkg.version, 'utf8')
+
 // Conserva el binario original de Electron: en equipos con WDAC/AppLocker
 // solo se permite ejecutar ese hash, no el .exe reempaquetado.
 const electronExe = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
