@@ -2,6 +2,16 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.4.1 — 2026-11-29
+
+### Corregido
+
+- **Carpetas de instancia legibles**: antes se usaba el UUID interno
+  (`instances/ca2e8d14-...`). Ahora se usa el nombre, por ejemplo `instances/fabric-26-3`.
+- Las instancias existentes se **renombran automáticamente** al arrancar, conservando mods, mundos,
+  configs y backups.
+- Si ya existe una carpeta con ese nombre, se añade `-2`, `-3`… sin sobrescribir nada.
+
 ## 0.4.0 — 2026-11-29
 
 ### Corregido

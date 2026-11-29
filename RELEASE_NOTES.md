@@ -1,23 +1,14 @@
-## GEAR 0.4.0
+## GEAR 0.4.1
 
-> **Si Smart App Control bloquea el `setup.exe`:** usa **`GEAR-0.4.0-installer.zip`**. Conserva tu
-> `GEAR.exe` actual (el que Windows ya permite) y solo actualiza el código. Cierra GEAR antes.
-> El `setup.exe` sigue sin firmar; Smart App Control lo bloqueará en instalaciones nuevas.
+- **Carpetas de instancia legibles**: `instances/fabric-26-3` en vez de un UUID largo.
+- Las instancias que ya tenías se **renombran solas** al abrir GEAR, sin perder mods, mundos,
+  configs ni backups.
+- Si el nombre coincide con otra carpeta, se añade `-2` o `-3` automáticamente.
 
-### Corregido
+### Recordatorio
 
-- **Actualizar sin perder el ejecutable permitido**: el instalador por script conserva tu `GEAR.exe`
-  y reemplaza únicamente `resources/app.asar`. Así Smart App Control no vuelve a bloquear GEAR.
-- **Instalador in-place** también en el setup NSIS: no duplica la instalación y conserva el exe.
-- El actualizador automático solo toca `app.asar`, nunca el ejecutable.
-
-### Nuevo
-
-- **Duplicar instancia** con mods, configs y mundos.
-- **Exportar/importar instancia** en ZIP.
-- **Backups de mundos**: crear, restaurar y eliminar; antes de restaurar se guarda una copia.
-- **Lista blanca de dominios** para enlaces externos.
-
----
-
-Firma de código: [SignPath Foundation](https://signpath.org/foundation). Privacidad: [PRIVACY.md](../PRIVACY.md).
+- Si vienes de 0.2.x, instala una vez con `GEAR-0.4.x-installer.zip`; el actualizador de 0.2.x no
+  funcionaba.
+- Smart App Control puede bloquear el `setup.exe` sin firmar; usa el instalador por script.
+- Firma de código: [SignPath Foundation](https://signpath.org/foundation). Privacidad:
+  [PRIVACY.md](https://github.com/reyesgiova6-sudo/gear-launcher/blob/main/PRIVACY.md).

@@ -11,7 +11,7 @@ import { ensureVersion, fetchVanillaVersionJson, collectLibraries, resolveVersio
 import { prepareModdedVersion } from './core/loaders'
 import { getFabricVersions, getNeoForgeVersions } from './core/meta'
 import { downloadJava, ensureJava, inspectJava } from './core/java'
-import { createInstance, deleteInstance, listMods } from './core/instances'
+import { createInstance, deleteInstance, listMods, migrateInstanceFolders } from './core/instances'
 import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
@@ -971,6 +971,8 @@ if (!gotLock) {
     }
 
     await applyContentRoot()
+    const migrated = await migrateInstanceFolders().catch(() => 0)
+    if (migrated > 0) console.log(`[instances] carpetas renombradas: ${migrated}`)
     registerIpc()
     ensureTray()
     mainWindow = createWindow()

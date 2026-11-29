@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import AdmZip from 'adm-zip'
@@ -6,6 +5,7 @@ import { getConfig, mutateConfig, saveConfig } from './store'
 import { instanceDir, paths } from './paths'
 import { exists } from './download'
 import { loaderVersionId } from './meta'
+import { slugify } from '../../shared/slug'
 import type {
   BackupInfo,
   Instance,
@@ -41,13 +41,23 @@ export async function ensureInstanceDirs(id: string): Promise<string> {
   return dir
 }
 
+async function uniqueInstanceId(name: string): Promise<string> {
+  const base = slugify(name)
+  let candidate = base
+  let counter = 2
+  while (await exists(instanceDir(candidate))) {
+    candidate = `${base}-${counter++}`
+  }
+  return candidate
+}
+
 export async function createInstance(input: CreateInstanceInput): Promise<Instance> {
   const config = await getConfig()
   const name = input.name.trim()
   if (!name) throw new Error('Ponle un nombre a la instancia')
 
   const instance: Instance = {
-    id: randomUUID(),
+    id: await uniqueInstanceId(name),
     name,
     mcVersion: input.mcVersion,
     loader: { type: input.loader, version: input.loaderVersion },
@@ -82,6 +92,41 @@ export async function deleteInstance(id: string): Promise<void> {
   await fs.rm(instanceDir(id), { recursive: true, force: true })
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Renombra las carpetas antiguas (UUID) a un nombre legible y actualiza la configuración.
+ * Es idempotente: si ya está migrado, no hace nada.
+ */
+export async function migrateInstanceFolders(): Promise<number> {
+  const config = await getConfig()
+  let changed = 0
+
+  for (const instance of config.instances) {
+    if (!UUID_PATTERN.test(instance.id)) continue
+    const oldDir = join(paths.instances, instance.id)
+    if (!(await exists(oldDir))) continue
+
+    const newId = await uniqueInstanceId(instance.name)
+    try {
+      await fs.rename(oldDir, join(paths.instances, newId))
+    } catch {
+      continue
+    }
+
+    const oldBackups = join(paths.backups, instance.id)
+    if (await exists(oldBackups)) {
+      await fs.rename(oldBackups, join(paths.backups, newId)).catch(() => undefined)
+    }
+
+    instance.id = newId
+    changed++
+  }
+
+  if (changed > 0) await saveConfig(config)
+  return changed
+}
+
 export async function duplicateInstance(id: string): Promise<Instance> {
   const config = await getConfig()
   const source = config.instances.find((instance) => instance.id === id)
@@ -89,7 +134,7 @@ export async function duplicateInstance(id: string): Promise<Instance> {
 
   const copy: Instance = {
     ...source,
-    id: randomUUID(),
+    id: await uniqueInstanceId(`${source.name} copia`),
     name: `${source.name} (copia)`,
     createdAt: Date.now(),
     lastPlayedAt: undefined,
