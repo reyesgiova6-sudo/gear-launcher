@@ -17,3 +17,7 @@
 - **Exportar/importar instancia** en ZIP.
 - **Backups de mundos**: crear, restaurar y eliminar; antes de restaurar se guarda una copia.
 - **Lista blanca de dominios** para enlaces externos.
+
+---
+
+Firma de código: [SignPath Foundation](https://signpath.org/foundation). Privacidad: [PRIVACY.md](../PRIVACY.md).

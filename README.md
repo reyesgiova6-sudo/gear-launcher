@@ -62,6 +62,9 @@
 Todas las versiones están en **[Releases](https://github.com/reyesgiova6-sudo/gear-launcher/releases/latest)**.
 Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
+La **firma de código** de GEAR se gestiona con **[SignPath Foundation](https://signpath.org/foundation)**.
+Consulta la **[política de privacidad](PRIVACY.md)**: sin telemetría y sin servidores propios.
+
 ### Instalador sin avisos de certificado (recomendado por ahora)
 
 1. Descarga **`GEAR-0.4.0-installer.zip`**.
