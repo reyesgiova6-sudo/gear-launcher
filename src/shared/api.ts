@@ -1,0 +1,150 @@
+import type {
+  Account,
+  AppConfig,
+  ContentType,
+  CreateInstanceInput,
+  GameStatus,
+  InstallResult,
+  Instance,
+  JavaInfo,
+  LaunchLogLine,
+  LoaderType,
+  LoaderVersion,
+  ModFile,
+  MrProjectDetail,
+  MrSearchResponse,
+  MrVersion,
+  ProgressEvent,
+  Settings,
+  SkinData,
+  StorageInfo,
+  StorageProbe,
+  UpdateInfo,
+  VersionSummary,
+  WorldInfo
+} from './types'
+
+export interface AppInfo {
+  version: string
+  platform: string
+  arch: string
+  dataRoot: string
+  contentRoot: string
+  electron: string
+  userData: string
+}
+
+export interface SearchOptions {
+  query: string
+  type: ContentType
+  mcVersion?: string
+  loader?: string
+  offset?: number
+  limit?: number
+  sort?: 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'
+}
+
+export interface DeviceCodePayload {
+  user_code: string
+  verification_uri: string
+  expires_in: number
+  message: string
+}
+
+export interface InstallPayload {
+  instanceId: string
+  versionId: string
+  type: ContentType
+  worldName?: string
+}
+
+export interface GearApi {
+  app: {
+    info(): Promise<AppInfo>
+    openPath(path: string): Promise<void>
+    openData(): Promise<void>
+    openLogs(): Promise<void>
+    background(): Promise<string>
+    pickBackground(): Promise<Settings>
+    clearBackground(): Promise<Settings>
+    pickJava(): Promise<JavaInfo | null>
+    minimize(): void
+    maximize(): void
+    close(): void
+    openExternal(url: string): Promise<void>
+  }
+  config: {
+    get(): Promise<AppConfig>
+    settings(patch: Partial<Settings>): Promise<Settings>
+  }
+  accounts: {
+    offline(name: string): Promise<Account>
+    microsoft(clientId?: string): Promise<Account>
+    cancel(): Promise<void>
+    setActive(id: string): Promise<Account[]>
+    remove(id: string): Promise<Account[]>
+  }
+  versions: {
+    list(includeSnapshots: boolean): Promise<VersionSummary[]>
+    loaders(type: LoaderType, mcVersion: string): Promise<LoaderVersion[]>
+  }
+  instances: {
+    list(): Promise<Instance[]>
+    create(input: CreateInstanceInput): Promise<Instance>
+    update(id: string, patch: Partial<Instance>): Promise<Instance>
+    remove(id: string): Promise<void>
+    mods(id: string): Promise<ModFile[]>
+    toggleMod(id: string, fileName: string): Promise<void>
+    removeMod(id: string, fileName: string): Promise<void>
+    worlds(id: string): Promise<WorldInfo[]>
+    open(id: string, sub?: string): Promise<void>
+    size(id: string): Promise<number>
+  }
+  game: {
+    launch(id: string): Promise<void>
+    stop(): Promise<void>
+    status(): Promise<GameStatus>
+  }
+  java: {
+    detect(): Promise<JavaInfo[]>
+    download(major: number): Promise<JavaInfo | null>
+  }
+  storage: {
+    info(): Promise<StorageInfo>
+    choose(): Promise<StorageProbe | null>
+    migrate(path: string): Promise<StorageInfo>
+  }
+  skin: {
+    load(accountId?: string): Promise<SkinData>
+    upload(accountId: string, bytes: Uint8Array, variant: 'classic' | 'slim'): Promise<SkinData>
+    reset(accountId: string): Promise<SkinData>
+    save(accountId: string): Promise<string | null>
+  }
+  update: {
+    check(): Promise<UpdateInfo | null>
+    install(): Promise<void>
+    openRelease(version?: string): Promise<void>
+  }
+  store: {
+    search(options: SearchOptions): Promise<MrSearchResponse>
+    project(id: string): Promise<MrProjectDetail>
+    versions(id: string, filters: { mcVersion?: string; loader?: string }): Promise<MrVersion[]>
+    install(payload: InstallPayload): Promise<string[]>
+    installPerformance(instanceId: string): Promise<{ installed: string[]; skipped: string[] }>
+    installModpack(versionId: string, instanceName?: string): Promise<InstallResult>
+  }
+  logs: {
+    get(): Promise<LaunchLogLine[]>
+    clear(): Promise<void>
+  }
+  window: {
+    isMaximized(): Promise<boolean>
+  }
+  on: {
+    progress(callback: (event: ProgressEvent) => void): () => void
+    log(callback: (line: LaunchLogLine) => void): () => void
+    gameStatus(callback: (status: GameStatus) => void): () => void
+    authDevice(callback: (payload: DeviceCodePayload) => void): () => void
+    authError(callback: (message: string) => void): () => void
+  }
+}

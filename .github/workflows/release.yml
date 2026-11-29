@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build portable
+        run: npm run dist:portable
+
+      - name: Prepare release assets
+        run: node scripts/prepare-release.mjs --no-gh
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GEAR ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/release/app.asar
+            dist/release/latest.json
+            dist/GEAR-*-portable.zip
+          generate_release_notes: true
