@@ -277,36 +277,33 @@ export async function installUpdate(
     .map((arg) => (/\s|"/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg))
     .join(' ')
 
-  const child = spawn(
-    'cmd.exe',
-    [
-      '/c',
-      'start',
-      '',
-      '/min',
-      'powershell.exe',
-      '-NoProfile',
-      '-WindowStyle',
-      'Hidden',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      scriptFile,
-      '-ProcessId',
-      String(process.pid),
-      '-Source',
-      source,
-      '-Target',
-      target,
-      '-Exe',
-      process.execPath,
-      '-Log',
-      logFile,
-      '-LaunchArgs',
-      launchArgs
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  )
+  const spawnArgs = [
+    '/c',
+    'start',
+    '',
+    '/min',
+    'powershell.exe',
+    '-NoProfile',
+    '-WindowStyle',
+    'Hidden',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    scriptFile,
+    '-ProcessId',
+    String(process.pid),
+    '-Source',
+    source,
+    '-Target',
+    target,
+    '-Exe',
+    process.execPath,
+    '-Log',
+    logFile
+  ]
+  if (launchArgs) spawnArgs.push('-LaunchArgs', launchArgs)
+
+  const child = spawn('cmd.exe', spawnArgs, { stdio: 'ignore', windowsHide: true })
 
   try {
     await new Promise<void>((resolve, reject) => {
