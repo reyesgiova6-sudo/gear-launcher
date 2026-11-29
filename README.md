@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.2.1-8b5cf6?style=for-the-badge" alt="Versión" />
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.2.2-8b5cf6?style=for-the-badge" alt="Versión" />
   <img src="https://img.shields.io/badge/licencia-MIT-22d3ee?style=for-the-badge" alt="Licencia" />
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-34d399?style=for-the-badge" alt="Windows" />
   <img src="https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge" alt="Electron" />
@@ -64,7 +64,7 @@ Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
 ### Instalador sin avisos de certificado (recomendado por ahora)
 
-1. Descarga **`GEAR-0.2.1-installer.zip`**.
+1. Descarga **`GEAR-0.2.2-installer.zip`**.
 2. Extráelo y ejecuta **`GEAR-Install.cmd`**.
 3. Descarga e instala la última versión en `%LOCALAPPDATA%\Programs\GEAR`, crea accesos directos y
    aparece en **Agregar o quitar programas**.
@@ -72,14 +72,14 @@ Elige la opción que prefieras; todas comparten datos y actualizaciones.
 
 ### Instalador clásico (setup.exe)
 
-Descarga **`GEAR-0.2.1-setup.exe`** y ejecútalo. Es el instalador NSIS con accesos directos y
+Descarga **`GEAR-0.2.2-setup.exe`** y ejecútalo. Es el instalador NSIS con accesos directos y
 desinstalador. Mientras no haya un certificado de firma real configurado, Windows puede mostrar
 SmartScreen (“editor desconocido”). Para evitarlo, usa el instalador por script o configura
 **SignPath / Azure Trusted Signing** (ver [SIGNING.md](SIGNING.md)).
 
 ### Versión portable
 
-Descarga **`GEAR-0.2.1-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**. No instala nada.
+Descarga **`GEAR-0.2.2-portable.zip`**, descomprímelo y ejecuta **`GEAR.exe`**. No instala nada.
 
 > Tus datos viven en `%APPDATA%\GEAR` y la carpeta de contenido se puede cambiar desde
 > **Ajustes → Almacenamiento**. Instalar o actualizar no borra instancias, mods ni mundos.
@@ -104,6 +104,25 @@ manualmente en **Ajustes → Acerca de GEAR**.
 
 > Las actualizaciones de código no cambian Electron. Si una versión futura actualiza Electron o los
 > assets base, descarga el ZIP portable o el instalador nuevo; tus datos siguen intactos.
+
+## Rendimiento
+
+GEAR está pensado para no estorbar mientras juegas:
+
+- **Modo bandeja (por defecto)**: al entrar al juego, la ventana se cierra de verdad y el proceso
+  de la interfaz desaparece. Se liberan unos **100 MB**; la ventana vuelve sola al cerrar Minecraft
+  o desde el icono de la bandeja. Se cambia en **Ajustes → Al jugar**.
+- **Carga diferida**: Inicio arranca primero; Tienda, Instancias, Ajustes, Consola y Skins se cargan
+  solo al entrar. El visor 3D y Three.js viven en un chunk aparte.
+- **Arranque ligero**: las recomendaciones de Modrinth se piden 1,2 s después de mostrar la portada
+  y las actualizaciones se comprueban a los 5 s.
+- **Medición real** en **Ajustes → Acerca de GEAR**: muestra la RAM del launcher y permite volver a
+  medir. Con la ventana abierta ronda **350 MB**; en bandeja, **260 MB**.
+
+> El rendimiento **del juego** no depende del launcher: Minecraft corre en su propia JVM. GEAR aplica
+> flags Aikar/G1GC, elige Java adecuado y ofrece el pack de rendimiento (Sodium, Lithium, etc.). El
+> consumo del launcher sí baja en modo bandeja, pero Electron mantiene procesos base (GPU y red)
+> mientras está en la bandeja; para un consumo mínimo absoluto habría que migrar a Tauri/Qt.
 
 ## Firma y confianza
 

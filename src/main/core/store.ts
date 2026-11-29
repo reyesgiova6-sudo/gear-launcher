@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs'
 import { dirname } from 'node:path'
 import { CONFIG_FILE } from './paths'
 import type { Account, AppConfig, Settings } from '../../shared/types'
-
 const DEFAULT_SETTINGS: Settings = {
   accent: '#8b5cf6',
   background: '',
@@ -16,6 +15,7 @@ const DEFAULT_SETTINGS: Settings = {
   aikarFlags: true,
   showSnapshots: false,
   closeOnPlay: false,
+  playBehavior: 'tray',
   microsoftClientId: '',
   dataDir: '',
   customCss: '',
@@ -87,6 +87,9 @@ export async function getConfig(): Promise<AppConfig> {
     activeAccountId: raw.activeAccountId,
     instances: raw.instances || [],
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) }
+  }
+  if (raw.settings && (raw.settings as Partial<Settings>).playBehavior === undefined) {
+    cached.settings.playBehavior = raw.settings.closeOnPlay ? 'minimize' : 'tray'
   }
   return cached
 }

@@ -1,7 +1,7 @@
 {
   "name": "gear-launcher",
   "productName": "GEAR",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "GEAR — Launcher de Minecraft Java optimizado, personalizable y con tienda de mods",
   "main": "./out/main/index.js",
   "author": "reyesgiova6-sudo",
@@ -24,6 +24,7 @@
     "test:msa": "electron-vite build && electron . --test-msa",
     "selftest:storage": "electron-vite build && electron . --selftest-storage",
     "selftest:skin": "electron-vite build && electron . --selftest-skin",
+    "selftest:tray": "electron-vite build && electron . --tray-test",
     "release:prepare": "node scripts/prepare-release.mjs --no-gh",
     "dist:setup": "node scripts/build-nsis.mjs",
     "dist:installer": "npm run dist:portable && node scripts/build-nsis.mjs",

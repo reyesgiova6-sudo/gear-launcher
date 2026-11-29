@@ -34,6 +34,13 @@ export interface AppInfo {
   userData: string
 }
 
+export interface AppMetrics {
+  workingSetMb: number
+  privateMb: number
+  processes: number
+  uptimeSec: number
+}
+
 export interface SearchOptions {
   query: string
   type: ContentType
@@ -68,6 +75,7 @@ export interface GearApi {
     pickBackground(): Promise<Settings>
     clearBackground(): Promise<Settings>
     pickJava(): Promise<JavaInfo | null>
+    metrics(): Promise<AppMetrics>
     minimize(): void
     maximize(): void
     close(): void

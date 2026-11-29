@@ -37,25 +37,29 @@ export function HomePage() {
   useEffect(() => {
     if (!selected) return
     let active = true
-    setDiscoverLoading(true)
-    window.gear.store
-      .search({
-        query: '',
-        type: 'mod',
-        mcVersion: selected.mcVersion,
-        loader: selected.loader.type === 'vanilla' ? undefined : selected.loader.type,
-        sort: 'downloads',
-        limit: 6
-      })
-      .then((result) => {
-        if (active) setDiscover(result.hits)
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) setDiscoverLoading(false)
-      })
+    // La portada carga primero; Modrinth se pide después para no competir con el arranque.
+    const timer = window.setTimeout(() => {
+      setDiscoverLoading(true)
+      window.gear.store
+        .search({
+          query: '',
+          type: 'mod',
+          mcVersion: selected.mcVersion,
+          loader: selected.loader.type === 'vanilla' ? undefined : selected.loader.type,
+          sort: 'downloads',
+          limit: 6
+        })
+        .then((result) => {
+          if (active) setDiscover(result.hits)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (active) setDiscoverLoading(false)
+        })
+    }, 1200)
     return () => {
       active = false
+      window.clearTimeout(timer)
     }
   }, [selected?.id, selected?.mcVersion, selected?.loader.type])
 

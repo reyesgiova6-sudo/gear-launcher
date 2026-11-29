@@ -53,6 +53,10 @@ export function setMainWindow(win: BrowserWindow): void {
   mainWindow = win
 }
 
+export function clearMainWindow(): void {
+  mainWindow = null
+}
+
 function windowRef(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
 }
@@ -118,6 +122,18 @@ export function registerIpc(): void {
     userData: app.getPath('userData'),
     electron: process.versions.electron
   }))
+
+  ipcMain.handle('app:metrics', () => {
+    const metrics = app.getAppMetrics()
+    const workingSetKb = metrics.reduce((sum, metric) => sum + (metric.memory?.workingSetSize || 0), 0)
+    const privateKb = metrics.reduce((sum, metric) => sum + (metric.memory?.privateBytes || 0), 0)
+    return {
+      workingSetMb: Math.round(workingSetKb / 1024),
+      privateMb: Math.round(privateKb / 1024),
+      processes: metrics.length,
+      uptimeSec: Math.round(process.uptime())
+    }
+  })
 
   ipcMain.handle('app:openPath', async (_event, path: string) => {
     await shell.openPath(path)
@@ -314,7 +330,7 @@ export function registerIpc(): void {
       await launchInstance(id, report)
       done(taskId)
       const settings = (await getConfig()).settings
-      if (settings.closeOnPlay) setTimeout(() => windowRef()?.minimize(), 3500)
+      if (settings.playBehavior === 'minimize') setTimeout(() => windowRef()?.minimize(), 3500)
     } catch (error) {
       done(taskId, errorMessage(error))
       throw error

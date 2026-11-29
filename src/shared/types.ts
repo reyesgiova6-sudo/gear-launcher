@@ -65,6 +65,8 @@ export interface Account {
   msaFlow?: 'legacy' | 'v2'
 }
 
+export type PlayBehavior = 'tray' | 'minimize' | 'keep'
+
 export interface Settings {
   accent: string
   background: string
@@ -77,6 +79,7 @@ export interface Settings {
   aikarFlags: boolean
   showSnapshots: boolean
   closeOnPlay: boolean
+  playBehavior: PlayBehavior
   microsoftClientId: string
   dataDir: string
   customCss: string

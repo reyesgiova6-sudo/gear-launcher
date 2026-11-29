@@ -1,9 +1,8 @@
-## GEAR 0.2.1
+## GEAR 0.2.2
 
-- **Instalador** (`setup.exe`) además de la versión portable.
-- **Instalador por script** para equipos con WDAC/AppLocker (`GEAR-Install.cmd`).
-- **Firma Authenticode** preparada: SignPath/Certum para distribución pública y certificado local para pruebas.
-- Las notas de la actualización se ven con **formato Markdown**.
-- **Descargar skin** usa la copia recién subida, sin esperar a Mojang.
-- Checksums `SHA256SUMS.txt` en cada release.
-- Primera actualización automática publicada: GEAR 0.2.0 se actualiza sola a esta versión.
+- **Modo bandeja**: al jugar, la ventana se cierra y libera unos **100 MB** de RAM; vuelve sola al salir de Minecraft.
+- **Ajustes → Al jugar**: elige entre cerrar a bandeja, minimizar o mantener abierto.
+- **RAM del launcher** medible desde Ajustes → Acerca de GEAR.
+- **Carga diferida** de Instancias, Tienda, Cuenta, Ajustes, Consola y Skins: arranque más ligero.
+- Las recomendaciones de Modrinth cargan después de la portada, sin retrasar el inicio.
+- Icono de bandeja con Abrir, Detener Minecraft y Salir.

@@ -19,9 +19,16 @@ import { useUpdate } from '../state/UpdateContext'
 import { Toggle } from '../components/Toggle'
 import { Modal } from '../components/Modal'
 import { cn, errorText, formatBytes } from '../lib/utils'
-import type { JavaInfo, StorageInfo, StorageProbe } from '../../../shared/types'
+import type { JavaInfo, PlayBehavior, StorageInfo, StorageProbe } from '../../../shared/types'
+import type { AppMetrics } from '../../../shared/api'
 
 const ACCENTS = ['#8b5cf6', '#22d3ee', '#34d399', '#f59e0b', '#f472b6', '#60a5fa', '#fb7185', '#a3e635']
+
+const PLAY_BEHAVIORS: { value: PlayBehavior; label: string; hint: string }[] = [
+  { value: 'tray', label: 'Cerrar a bandeja', hint: 'Libera la RAM de Chromium mientras juegas' },
+  { value: 'minimize', label: 'Minimizar', hint: 'Oculta la ventana pero sigue en memoria' },
+  { value: 'keep', label: 'Mantener abierto', hint: 'No toca la ventana al arrancar el juego' }
+]
 
 export function SettingsPage() {
   const { config, updateSettings, refresh, toast, backgroundUrl, game, progress, appVersion } =
@@ -45,6 +52,20 @@ export function SettingsPage() {
   const [storage, setStorage] = useState<StorageInfo | null>(null)
   const [storageChoice, setStorageChoice] = useState<StorageProbe | null>(null)
   const [moving, setMoving] = useState(false)
+  const [metrics, setMetrics] = useState<AppMetrics | null>(null)
+
+  useEffect(() => {
+    let active = true
+    window.gear.app
+      .metrics()
+      .then((value) => {
+        if (active) setMetrics(value)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!settings) return
@@ -439,12 +460,36 @@ export function SettingsPage() {
         title="Cuentas y launcher"
         description="Sesión de Microsoft y comportamiento al jugar."
       >
-        <Row title="Minimizar al jugar" description="Oculta el launcher cuando Minecraft arranca.">
-          <Toggle
-            checked={settings.closeOnPlay}
-            onChange={(closeOnPlay) => void updateSettings({ closeOnPlay })}
-          />
+        <Row title="Al jugar" description="Qué hace el launcher cuando Minecraft arranca.">
+          <div className="flex flex-wrap gap-1.5">
+            {PLAY_BEHAVIORS.map((option) => (
+              <button
+                key={option.value}
+                title={option.hint}
+                onClick={() =>
+                  void updateSettings({
+                    playBehavior: option.value,
+                    closeOnPlay: option.value === 'minimize'
+                  })
+                }
+                className={cn(
+                  'btn px-3 py-1.5 text-[11px]',
+                  settings.playBehavior === option.value ? 'btn-primary' : 'btn-ghost'
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </Row>
+
+        {settings.playBehavior === 'tray' && (
+          <p className="pb-3 text-[10.5px] leading-relaxed text-white/30">
+            GEAR cierra la ventana al entrar al juego y queda en la bandeja del sistema. Eso libera
+            la memoria de Chromium; al cerrar Minecraft la ventana vuelve sola. También puedes
+            abrirla con el icono de la bandeja.
+          </p>
+        )}
 
         <Row title="Mostrar snapshots" description="Incluye versiones de desarrollo en la lista.">
           <Toggle
@@ -497,6 +542,7 @@ export function SettingsPage() {
                 aikarFlags: true,
                 showSnapshots: false,
                 closeOnPlay: false,
+                playBehavior: 'tray',
                 customCss: ''
               })
               await refresh()
@@ -521,10 +567,26 @@ export function SettingsPage() {
           <p>
             Electron: <span className="text-white/60">{appInfo?.electron || '—'}</span>
           </p>
-          <p>
-            Datos: <span className="text-white/60">locales</span>
-          </p>
+          <button
+            onClick={() =>
+              void window.gear.app
+                .metrics()
+                .then(setMetrics)
+                .catch(() => undefined)
+            }
+            title="Actualizar medición"
+            className="text-left transition hover:text-white/60"
+          >
+            RAM ahora:{' '}
+            <span className="text-white/60">
+              {metrics ? `${metrics.workingSetMb} MB · ${metrics.processes} procesos` : 'midiendo…'}
+            </span>
+          </button>
         </div>
+        <p className="text-[10px] leading-relaxed text-white/25">
+          Con «Cerrar a bandeja» el launcher libera unos 100 MB (de ~360 a ~260 MB) mientras juegas:
+          desaparece el proceso de la interfaz. Pulsa la RAM para volver a medir.
+        </p>
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
           <div>

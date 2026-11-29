@@ -1,9 +1,9 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, shell, webContents } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import { registerIpc, setMainWindow } from './ipc'
+import { registerIpc, clearMainWindow, setMainWindow } from './ipc'
 import { logBus } from './core/logbus'
-import { buildLaunchArgs, onGameStatus } from './core/launch'
+import { buildLaunchArgs, getGameStatus, isGameRunning, onGameStatus, stopGame } from './core/launch'
 import { ensureVersion, fetchVanillaVersionJson } from './core/mojang'
 import { prepareModdedVersion } from './core/loaders'
 import { getFabricVersions, getNeoForgeVersions } from './core/meta'
@@ -32,6 +32,14 @@ async function applyContentRoot(): Promise<void> {
 
 const gotLock = app.requestSingleInstanceLock()
 let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let gameKeepsAlive = false
+
+function appIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'resources', 'icon.png')
+}
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -44,9 +52,7 @@ function createWindow(): BrowserWindow {
     backgroundColor: '#08080d',
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 14, y: 14 },
-    icon: app.isPackaged
-      ? join(process.resourcesPath, 'icon.png')
-      : join(app.getAppPath(), 'resources', 'icon.png'),
+    icon: appIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -82,6 +88,120 @@ function createWindow(): BrowserWindow {
   }
 
   return win
+}
+
+function showMainWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    return
+  }
+  mainWindow = createWindow()
+  setMainWindow(mainWindow)
+}
+
+/** Destruye la ventana para liberar la memoria de Chromium mientras se juega. */
+function hideWindowToSaveRam(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  const win = mainWindow
+  mainWindow = null
+  clearMainWindow()
+  win.destroy()
+}
+
+function refreshTray(): void {
+  if (!tray) return
+  const running = isGameRunning()
+  tray.setToolTip(running ? 'GEAR · Minecraft en ejecución' : 'GEAR Launcher')
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir GEAR', click: () => showMainWindow() },
+      { type: 'separator' },
+      {
+        label: running ? 'Detener Minecraft' : 'Minecraft cerrado',
+        enabled: running,
+        click: () => void stopGame()
+      },
+      { type: 'separator' },
+      {
+        label: 'Salir',
+        click: () => {
+          tray?.destroy()
+          tray = null
+          app.quit()
+        }
+      }
+    ])
+  )
+}
+
+function ensureTray(): void {
+  if (tray) return
+  try {
+    tray = new Tray(appIconPath())
+    tray.on('click', () => showMainWindow())
+    tray.on('double-click', () => showMainWindow())
+    refreshTray()
+  } catch {
+    tray = null
+  }
+}
+
+async function runTrayTest(): Promise<void> {
+  const memoryMb = (): number =>
+    Math.round(
+      app
+        .getAppMetrics()
+        .reduce((sum, metric) => sum + (metric.memory?.workingSetSize || 0), 0) / 1024
+    )
+  const breakdown = (): string =>
+    app
+      .getAppMetrics()
+      .map((metric) => `${metric.type}:${Math.round((metric.memory?.workingSetSize || 0) / 1024)}MB`)
+      .join(' ')
+
+  try {
+    await applyContentRoot()
+    registerIpc()
+    ensureTray()
+    mainWindow = createWindow()
+    setMainWindow(mainWindow)
+    await new Promise((resolve) => setTimeout(resolve, 4000))
+
+    const openMb = memoryMb()
+    const openParts = breakdown()
+    const openWindows = BrowserWindow.getAllWindows().length
+
+    gameKeepsAlive = true
+    hideWindowToSaveRam()
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+
+    const trayMb = memoryMb()
+    const trayParts = breakdown()
+    const trayWindows = BrowserWindow.getAllWindows().length
+    const trayContents = webContents.getAllWebContents().length
+
+    gameKeepsAlive = false
+    showMainWindow()
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    const recreatedWindows = BrowserWindow.getAllWindows().length
+
+    console.log(`[tray-test] ventana abierta: ${openMb} MB · ventanas=${openWindows} · ${openParts}`)
+    console.log(
+      `[tray-test] en bandeja: ${trayMb} MB · ventanas=${trayWindows} · webContents=${trayContents} · ${trayParts}`
+    )
+    console.log(`[tray-test] ventana recreada: ventanas=${recreatedWindows}`)
+    if (openWindows !== 1 || trayWindows !== 0 || trayContents !== 0 || recreatedWindows !== 1) {
+      throw new Error('El ciclo de ventana no funcionó')
+    }
+    console.log(`[tray-test] ahorro=${openMb - trayMb} MB`)
+    console.log('[tray-test] OK')
+    app.exit(0)
+  } catch (error) {
+    console.error('[tray-test] FAIL', error)
+    app.exit(1)
+  }
 }
 
 async function runSelfTest(): Promise<void> {
@@ -141,6 +261,7 @@ async function runSelfTest(): Promise<void> {
       aikarFlags: true,
       showSnapshots: false,
       closeOnPlay: false,
+      playBehavior: 'tray',
       microsoftClientId: '',
       dataDir: '',
       customCss: '',
@@ -256,6 +377,7 @@ async function runScreenshot(): Promise<void> {
       aikarFlags: true,
       showSnapshots: false,
       closeOnPlay: false,
+      playBehavior: 'tray',
       microsoftClientId: '',
       dataDir: '',
       customCss: ''
@@ -416,6 +538,7 @@ async function smokeLaunch(): Promise<void> {
     aikarFlags: true,
     showSnapshots: false,
     closeOnPlay: false,
+    playBehavior: 'tray',
     microsoftClientId: '',
     dataDir: '',
     customCss: '',
@@ -653,13 +776,15 @@ if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.focus()
-    }
+    showMainWindow()
   })
 
   app.whenReady().then(async () => {
+    if (process.argv.includes('--tray-test')) {
+      await runTrayTest()
+      return
+    }
+
     if (process.argv.includes('--selftest')) {
       await applyContentRoot()
       await runSelfTest()
@@ -720,6 +845,7 @@ if (!gotLock) {
 
     await applyContentRoot()
     registerIpc()
+    ensureTray()
     mainWindow = createWindow()
     setMainWindow(mainWindow)
 
@@ -729,17 +855,41 @@ if (!gotLock) {
 
     onGameStatus((status) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('game:status', status)
+
+      if (status.state === 'running') {
+        void getConfig().then((config) => {
+          if (config.settings.playBehavior !== 'tray' || gameKeepsAlive) return
+          if (getGameStatus().state !== 'running') return
+          gameKeepsAlive = true
+          ensureTray()
+          refreshTray()
+          setTimeout(() => {
+            if (isGameRunning()) hideWindowToSaveRam()
+          }, 2500)
+        })
+      } else if (status.state === 'exited') {
+        refreshTray()
+        if (gameKeepsAlive) {
+          gameKeepsAlive = false
+          showMainWindow()
+        }
+      } else {
+        refreshTray()
+      }
     })
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        mainWindow = createWindow()
-        setMainWindow(mainWindow)
-      }
+      if (BrowserWindow.getAllWindows().length === 0) showMainWindow()
     })
   })
 
+  app.on('before-quit', () => {
+    tray?.destroy()
+    tray = null
+  })
+
   app.on('window-all-closed', () => {
+    if (gameKeepsAlive) return
     if (process.platform !== 'darwin') app.quit()
   })
 }

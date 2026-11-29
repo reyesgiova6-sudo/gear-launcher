@@ -19,6 +19,7 @@ const api: GearApi = {
     pickBackground: () => ipcRenderer.invoke('app:pickBackground'),
     clearBackground: () => ipcRenderer.invoke('app:clearBackground'),
     pickJava: () => ipcRenderer.invoke('app:pickJava'),
+    metrics: () => ipcRenderer.invoke('app:metrics'),
     minimize: () => ipcRenderer.send('window:minimize'),
     maximize: () => ipcRenderer.send('window:maximize'),
     close: () => ipcRenderer.send('window:close'),

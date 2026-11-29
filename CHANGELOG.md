@@ -2,6 +2,22 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.2.2 — 2026-11-29
+
+### Añadido
+
+- **Modo bandeja**: al jugar, la ventana se destruye para liberar la memoria de Chromium (~100 MB) y
+  se recrea sola al cerrar Minecraft. Icono de bandeja con Abrir, Detener Minecraft y Salir.
+- Selector **Ajustes → Al jugar**: Cerrar a bandeja, Minimizar o Mantener abierto.
+- Medición de **RAM del launcher** en Ajustes → Acerca de GEAR.
+- Autoprueba `npm run selftest:tray` que mide el ciclo de ventana y el ahorro real.
+
+### Mejorado
+
+- **Carga diferida** de Instancias, Tienda, Cuenta, Ajustes, Consola y Skins.
+- Las recomendaciones de Modrinth se piden después del primer render.
+- El cierre de la ventana ya no retiene el proceso de la interfaz.
+
 ## 0.2.1 — 2026-11-29
 
 ### Añadido
