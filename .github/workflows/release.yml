@@ -28,10 +28,12 @@ jobs:
       - name: Install NSIS
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10.zip' -OutFile nsis.zip -UseBasicParsing
-          Expand-Archive nsis.zip -DestinationPath C:\nsis -Force
+          Invoke-WebRequest -Uri 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' -OutFile nsis.7z -UseBasicParsing
+          $seven = @('C:\Program Files\7-Zip\7z.exe','C:\Program Files (x86)\7-Zip\7z.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $seven) { $seven = (Get-Command 7z.exe).Source }
+          & $seven x nsis.7z '-oC:\nsis' -y | Out-Null
           $makensis = Get-ChildItem C:\nsis -Filter makensis.exe -Recurse | Select-Object -First 1
-          if (-not $makensis) { throw 'No se encontró makensis.exe en el ZIP de NSIS.' }
+          if (-not $makensis) { throw 'No se encontró makensis.exe en el paquete de NSIS.' }
           "MAKENSIS_PATH=$($makensis.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "makensis: $($makensis.FullName)"
 
