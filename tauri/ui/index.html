@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GEAR · Rust</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo">G</div>
+          <div>
+            <div class="brand-name">GEAR <span>RUST</span></div>
+            <div class="brand-sub">PoC · Tauri 2 + backend Rust</div>
+          </div>
+        </div>
+        <div class="badges">
+          <span class="badge">Rust + WebView2</span>
+          <span class="badge badge-muted" id="instance-count">— instancias</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <p class="eyebrow">MISMA CONFIGURACIÓN · OTRO MOTOR</p>
+            <h1>Tus instancias, sin Electron.</h1>
+            <p class="hero-sub">
+              Este PoC lee <code>%APPDATA%\GEAR\config.json</code>, muestra tus instancias y lanza
+              Minecraft desde Rust. GEAR 1.x prepara el plan de lanzamiento y Rust ejecuta Java.
+            </p>
+          </div>
+          <div class="hero-metrics">
+            <div><strong id="metric-instances">0</strong><span>instancias</span></div>
+            <div><strong>~8 MB</strong><span>binario Rust</span></div>
+            <div><strong>0 MB</strong><span>Node/Chromium</span></div>
+          </div>
+        </section>
+
+        <div class="section-head">
+          <h2>Instancias</h2>
+          <button id="refresh" class="btn">Recargar</button>
+        </div>
+
+        <section id="grid" class="grid">
+          <div class="empty">Leyendo tu configuración…</div>
+        </section>
+      </main>
+
+      <footer>
+        <span id="data-root">—</span>
+        <span id="status">Listo</span>
+      </footer>
+    </div>
+    <script src="main.js"></script>
+  </body>
+</html>

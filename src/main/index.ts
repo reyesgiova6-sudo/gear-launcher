@@ -6,12 +6,12 @@ import { join } from 'node:path'
 import { registerIpc, clearMainWindow, setMainWindow } from './ipc'
 import { logBus } from './core/logbus'
 import { isAllowedExternalUrl } from './core/links'
-import { buildLaunchArgs, getGameStatus, isGameRunning, launchInstance, onGameStatus, stopGame } from './core/launch'
+import { buildLaunchArgs, getGameStatus, isGameRunning, launchInstance, onGameStatus, prepareInstance, resolveJavaFor, stopGame } from './core/launch'
 import { ensureVersion, fetchVanillaVersionJson, collectLibraries, resolveVersionChain } from './core/mojang'
 import { prepareModdedVersion } from './core/loaders'
 import { getFabricVersions, getNeoForgeVersions } from './core/meta'
 import { downloadJava, ensureJava, inspectJava } from './core/java'
-import { createInstance, deleteInstance, listMods, listWorlds, migrateInstanceFolders } from './core/instances'
+import { createInstance, deleteInstance, ensureInstanceDirs, listMods, listWorlds, migrateInstanceFolders } from './core/instances'
 import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
@@ -44,6 +44,7 @@ const isAutomatedRun = process.argv.some(
     arg.startsWith('--launch-test=') ||
     arg.startsWith('--selftest') ||
     arg.startsWith('--update-test=') ||
+    arg.startsWith('--export-launch-plan=') ||
     arg === '--tray-test' ||
     arg === '--screenshot'
 )
@@ -364,6 +365,39 @@ async function runInstanceToolsTest(instanceId?: string): Promise<void> {
     app.exit(0)
   } catch (error) {
     console.error('[tools] FAIL', error)
+    app.exit(1)
+  }
+}
+
+async function runExportLaunchPlan(instanceId: string): Promise<void> {
+  try {
+    await applyContentRoot()
+    const reporter = (progress: { phase: string; current: number; total: number }): void => {
+      if (progress.current === progress.total) {
+        console.log(`[plan] ${progress.phase} ${progress.current}/${progress.total}`)
+      }
+    }
+    const prepared = await prepareInstance(instanceId, reporter)
+    const instancePath = await ensureInstanceDirs(prepared.instance.id)
+    const javaPath = await resolveJavaFor(
+      prepared.instance,
+      prepared.settings,
+      prepared.resolved.javaMajor
+    )
+    const args = buildLaunchArgs({ ...prepared, javaPath, instancePath })
+    const plan = {
+      java: javaPath,
+      args: args.slice(1),
+      cwd: instancePath,
+      instanceId: prepared.instance.id,
+      name: prepared.instance.name
+    }
+    const file = join(app.getPath('userData'), 'launch-plan.json')
+    await fs.writeFile(file, JSON.stringify(plan, null, 2), 'utf8')
+    console.log(`[plan] listo: ${prepared.instance.name} · ${plan.args.length} argumentos`)
+    app.exit(0)
+  } catch (error) {
+    console.error('[plan] FAIL', error)
     app.exit(1)
   }
 }
@@ -981,6 +1015,12 @@ if (!gotLock) {
   })
 
   app.whenReady().then(async () => {
+    const planArg = process.argv.find((arg) => arg.startsWith('--export-launch-plan='))
+    if (planArg) {
+      await runExportLaunchPlan(planArg.split('=')[1])
+      return
+    }
+
     const toolsArg = process.argv.find((arg) => arg.startsWith('--selftest-instance-tools'))
     if (toolsArg) {
       await runInstanceToolsTest(toolsArg.includes('=') ? toolsArg.split('=')[1] : undefined)

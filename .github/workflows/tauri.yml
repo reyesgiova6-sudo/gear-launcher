@@ -1,0 +1,25 @@
+name: Tauri PoC
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Rust app
+        working-directory: tauri/src-tauri
+        run: cargo build --release
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: gear-rust-poc
+          path: tauri/src-tauri/target/release/gear-rust.exe
