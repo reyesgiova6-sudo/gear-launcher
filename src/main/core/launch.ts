@@ -263,6 +263,28 @@ export async function launchInstance(
 
     await fs.mkdir(LOGS, { recursive: true })
     const logPath = join(LOGS, 'game-latest.log')
+
+    if (settings.playBehavior === 'quit') {
+      const quote = (value: string): string =>
+        /[\s"]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value
+      const argFile = join(instancePath, 'gear-launch.args')
+      await fs.writeFile(argFile, args.slice(1).map(quote).join('\n'), 'utf8')
+      await fs.appendFile(
+        logPath,
+        `[GEAR] modo extremo: ${javaPath} @${argFile}\n[GEAR] Minecraft sigue abierto sin GEAR.\n`
+      )
+      const launcher = spawn('cmd.exe', ['/c', 'start', '', '/b', javaPath, `@${argFile}`], {
+        cwd: instancePath,
+        env: { ...process.env },
+        windowsHide: true,
+        stdio: 'ignore'
+      })
+      launcher.unref()
+      setStatus({ state: 'running', instanceId })
+      log.info('Modo extremo: Minecraft lanzado; GEAR se cerrará')
+      return
+    }
+
     const stream = createWriteStream(logPath, { flags: 'w' })
     stream.write(`[GEAR] ${new Date().toISOString()}\n[GEAR] ${javaPath} ${args.slice(1).join(' ')}\n\n`)
 

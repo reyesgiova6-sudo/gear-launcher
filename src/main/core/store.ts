@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS: Settings = {
   dataDir: '',
   customCss: '',
   discordRpc: false,
+  discordClientId: '',
   autoUpdateMods: false
 }
 

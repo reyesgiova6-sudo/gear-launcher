@@ -188,14 +188,16 @@ export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> 
 export async function applyContentUpdate(
   instanceId: string,
   type: InstanceContentType,
-  update: ModUpdate
+  update: ModUpdate,
+  signal?: AbortSignal
 ): Promise<void> {
   const targetDir = join(instanceDir(instanceId), type)
   await fs.mkdir(targetDir, { recursive: true })
 
   await downloadFile(update.downloadUrl, join(targetDir, update.downloadName), {
     sha1: update.sha1,
-    size: update.size
+    size: update.size,
+    signal
   })
   if (update.fileName && update.fileName !== update.downloadName) {
     await fs.rm(join(targetDir, update.fileName), { force: true })
@@ -211,7 +213,8 @@ export async function applyContentUpdate(
     if (await exists(join(targetDir, primary.filename))) continue
     await downloadFile(primary.url, join(targetDir, primary.filename), {
       sha1: primary.hashes?.sha1,
-      size: primary.size
+      size: primary.size,
+      signal
     })
   }
 }

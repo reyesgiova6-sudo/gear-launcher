@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { useApp } from '../state/AppContext'
 import { formatBytes } from '../lib/utils'
 
@@ -30,6 +30,13 @@ export function ProgressPill() {
               {Math.round(percent)}%
             </span>
           )}
+          <button
+            onClick={() => window.gear.progress.cancel(progress.id)}
+            title="Cancelar"
+            className="pointer-events-auto rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-rose-300"
+          >
+            <X size={14} />
+          </button>
         </div>
         <div className="h-[3px] w-full bg-white/[0.06]">
           {percent !== null ? (

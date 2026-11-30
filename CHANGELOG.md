@@ -2,6 +2,25 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 1.0.0 — 2026-11-29
+
+### Añadido
+
+- **Orden de resource packs** en `options.txt`: sube/baja texturas y se guarda el orden real que usa
+  Minecraft.
+- **Shader activo**: elige el shader que cargará Iris desde la pestaña Shaders; opción «Ninguno».
+- **Discord Rich Presence**: muestra la instancia y el tiempo jugado. Requiere pegar el
+  **Application ID** de una app de Discord (Ajustes → Discord).
+- **Modo extremo de RAM**: cierra GEAR por completo al arrancar Minecraft usando un argfile y
+  `cmd start`; el juego sigue abierto sin consumir la RAM del launcher.
+- **Cancelar descargas**: botón X en el progreso; aborta la instalación en curso.
+
+### Pendiente para 1.1.0
+
+- Cola de descargas con **pausar/reanudar** (la 1.0.0 cancela, no pausa).
+- Virtualizar listas y caché de iconos en disco.
+- i18n ES/EN, separar `src/main/index.ts` y actualizaciones delta.
+
 ## 0.9.2 — 2026-11-29
 
 ### Corregido

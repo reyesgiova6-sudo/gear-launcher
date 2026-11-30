@@ -36,11 +36,12 @@ export const settingsPatchSchema = z
     aikarFlags: z.boolean(),
     showSnapshots: z.boolean(),
     closeOnPlay: z.boolean(),
-    playBehavior: z.enum(['tray', 'minimize', 'keep']),
+    playBehavior: z.enum(['tray', 'minimize', 'keep', 'quit']),
     microsoftClientId: z.string().max(200),
     dataDir: z.string().max(400),
     customCss: z.string().max(200_000),
     discordRpc: z.boolean(),
+    discordClientId: z.string().max(40),
     autoUpdateMods: z.boolean()
   })
   .partial()
@@ -133,6 +134,9 @@ export const worldNameSchema = z
   .min(1)
   .max(80)
   .refine((value) => !value.includes('/') && !value.includes('\\'), 'nombre de mundo inválido')
+
+export const packOrderSchema = z.array(z.string().max(200)).max(300)
+export const shaderNameSchema = z.string().max(200).nullable()
 
 export const modUpdateSchema = z.object({
   fileName: z.string().max(200),

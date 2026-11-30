@@ -1,7 +1,7 @@
 {
   "name": "gear-launcher",
   "productName": "GEAR",
-  "version": "0.9.2",
+  "version": "1.0.0",
   "description": "GEAR — Launcher de Minecraft Java optimizado, personalizable y con tienda de mods",
   "main": "./out/main/index.js",
   "author": "reyesgiova6-sudo",
@@ -43,6 +43,7 @@
     "smoke": "electron-vite build && electron . --smoke-launch"
   },
   "dependencies": {
+    "@xhayper/discord-rpc": "^1.5.1",
     "adm-zip": "^0.5.16",
     "zod": "^4.6.7"
   },

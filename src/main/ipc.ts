@@ -62,6 +62,8 @@ import { createDiagnosticZip } from './core/diagnostics'
 import { isAllowedExternalUrl } from './core/links'
 import { analyzeCrash } from './core/crash'
 import { applyContentUpdate, checkContentUpdates, identifyInstalled } from './core/modupdates'
+import { getPackState, setPackOrder, setShaderPack } from './core/packs'
+import { syncDiscord } from './core/discord'
 import { listServers, pingServers } from './core/servers'
 import {
   createInstanceSchema,
@@ -74,11 +76,13 @@ import {
   modUpdateSchema,
   offlineNameSchema,
   optionalNameSchema,
+  packOrderSchema,
   parseInput,
   safeFileNameSchema,
   searchSchema,
   serverAddressSchema,
   settingsPatchSchema,
+  shaderNameSchema,
   skinUploadSchema,
   storagePathSchema,
   versionFiltersSchema,
@@ -163,6 +167,10 @@ function errorMessage(error: unknown): string {
 }
 
 export function registerIpc(): void {
+  const taskControllers = new Map<string, AbortController>()
+  ipcMain.on('progress:cancel', (_event, id: string) => {
+    taskControllers.get(String(id))?.abort()
+  })
   ipcMain.handle('app:info', () => ({
     version: getAppVersion(),
     platform: process.platform,
@@ -301,6 +309,7 @@ export function registerIpc(): void {
     const parsed = parseInput(settingsPatchSchema, patch)
     const { dataDir: _ignoredDataDir, ...safePatch } = parsed
     const settings = await updateSettings(safePatch)
+    void syncDiscord(settings)
     send('settings:changed', settings)
     return settings
   })
@@ -475,6 +484,21 @@ export function registerIpc(): void {
     identifyInstalled(parseInput(idSchema, rawId), parseInput(instanceContentSchema, rawType))
   )
 
+  ipcMain.handle('packs:get', async (_event, rawId) =>
+    getPackState(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('packs:order', async (_event, rawId, rawOrder) =>
+    setPackOrder(parseInput(idSchema, rawId), parseInput(packOrderSchema, rawOrder))
+  )
+
+  ipcMain.handle('packs:shader', async (_event, rawId, rawName) =>
+    setShaderPack(
+      parseInput(idSchema, rawId),
+      rawName === null ? null : parseInput(shaderNameSchema, rawName)
+    )
+  )
+
   ipcMain.handle('instances:export', async (_event, rawId) => {
     const id = parseInput(idSchema, rawId)
     const config = await getConfig()
@@ -560,6 +584,7 @@ export function registerIpc(): void {
       done(taskId)
       const settings = (await getConfig()).settings
       if (settings.playBehavior === 'minimize') setTimeout(() => windowRef()?.minimize(), 3500)
+      if (settings.playBehavior === 'quit') setTimeout(() => app.quit(), 2000)
     } catch (error) {
       done(taskId, errorMessage(error))
       throw error
@@ -577,6 +602,7 @@ export function registerIpc(): void {
       done(taskId)
       const settings = (await getConfig()).settings
       if (settings.playBehavior === 'minimize') setTimeout(() => windowRef()?.minimize(), 3500)
+      if (settings.playBehavior === 'quit') setTimeout(() => app.quit(), 2000)
     } catch (error) {
       done(taskId, errorMessage(error))
       throw error
@@ -726,9 +752,12 @@ export function registerIpc(): void {
   ipcMain.handle('modrinth:install', async (_event, payload) => {
     const input = parseInput(installPayloadSchema, payload)
     const taskId = `install-${Date.now()}`
+    const controller = new AbortController()
+    taskControllers.set(taskId, controller)
     try {
       const name = await installContent({
         ...input,
+        signal: controller.signal,
         onProgress: (current, total, label) =>
           send('progress', {
             id: taskId,
@@ -743,6 +772,8 @@ export function registerIpc(): void {
     } catch (error) {
       done(taskId, errorMessage(error))
       throw error
+    } finally {
+      taskControllers.delete(taskId)
     }
   })
 

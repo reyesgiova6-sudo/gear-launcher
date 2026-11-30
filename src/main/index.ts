@@ -17,7 +17,9 @@ import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
 import { analyzeCrash } from './core/crash'
 import { checkContentUpdates, identifyInstalled } from './core/modupdates'
+import { getPackState } from './core/packs'
 import { listServers, pingServers } from './core/servers'
+import { setDiscordActivity, stopDiscord, syncDiscord } from './core/discord'
 import { createOfflineAccount } from './core/auth'
 import { loadSkin, resetSkin, uploadSkin } from './core/skins'
 import { defaultContentRoot, getContentRoot, paths, setContentRoot } from './core/paths'
@@ -354,6 +356,10 @@ async function runInstanceToolsTest(instanceId?: string): Promise<void> {
     for (const world of worlds.slice(0, 8)) {
       console.log(`[tools]   ${world.name}${world.icon ? ' (con icono)' : ''}`)
     }
+
+    const packs = await getPackState(instance.id)
+    console.log(`[tools] orden de texturas: ${packs.order.length}`)
+    console.log(`[tools] shader activo: ${packs.shader || 'ninguno'}`)
     console.log('[tools] OK')
     app.exit(0)
   } catch (error) {
@@ -424,6 +430,7 @@ async function runSelfTest(): Promise<void> {
       dataDir: '',
       customCss: '',
       discordRpc: false,
+      discordClientId: '',
       autoUpdateMods: false
     }
     const args = buildLaunchArgs({
@@ -736,6 +743,7 @@ async function smokeLaunch(): Promise<void> {
     dataDir: '',
     customCss: '',
     discordRpc: false,
+    discordClientId: '',
     autoUpdateMods: false
   }
 
@@ -1066,6 +1074,7 @@ if (!gotLock) {
     await applyContentRoot()
     const migrated = await migrateInstanceFolders().catch(() => 0)
     if (migrated > 0) console.log(`[instances] carpetas renombradas: ${migrated}`)
+    void getConfig().then((config) => syncDiscord(config.settings))
     registerIpc()
     ensureTray()
     mainWindow = createWindow()
@@ -1077,6 +1086,19 @@ if (!gotLock) {
 
     onGameStatus((status) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('game:status', status)
+
+      if (status.state === 'running') {
+        void getConfig().then((config) => {
+          const instance = config.instances.find((item) => item.id === status.instanceId)
+          void setDiscordActivity({
+            details: instance ? `Jugando ${instance.name}` : 'Jugando Minecraft',
+            state: instance ? `Minecraft ${instance.mcVersion}` : 'Minecraft',
+            startTimestamp: Date.now()
+          })
+        })
+      } else if (status.state === 'exited') {
+        void setDiscordActivity({ details: 'En el launcher', state: 'GEAR Launcher' })
+      }
 
       if (status.state === 'running') {
         void getConfig().then((config) => {
@@ -1114,6 +1136,7 @@ if (!gotLock) {
   })
 
   app.on('before-quit', () => {
+    void stopDiscord()
     tray?.destroy()
     tray = null
   })

@@ -65,6 +65,9 @@ const api: GearApi = {
     applyUpdate: (id, type, update) =>
       ipcRenderer.invoke('content:applyUpdate', id, type, update),
     installed: (id, type) => ipcRenderer.invoke('content:installed', id, type),
+    packState: (id) => ipcRenderer.invoke('packs:get', id),
+    setPackOrder: (id, order) => ipcRenderer.invoke('packs:order', id, order),
+    setShader: (id, name) => ipcRenderer.invoke('packs:shader', id, name),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
     toggleMod: (id, fileName) => ipcRenderer.invoke('instances:toggleMod', id, fileName),
     removeMod: (id, fileName) => ipcRenderer.invoke('instances:removeMod', id, fileName),
@@ -130,6 +133,9 @@ const api: GearApi = {
   logs: {
     get: () => ipcRenderer.invoke('logs:get'),
     clear: () => ipcRenderer.invoke('logs:clear')
+  },
+  progress: {
+    cancel: (id) => ipcRenderer.send('progress:cancel', id)
   },
   window: {
     isMaximized: () => ipcRenderer.invoke('window:isMaximized')

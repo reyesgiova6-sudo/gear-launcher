@@ -27,7 +27,12 @@ const ACCENTS = ['#8b5cf6', '#22d3ee', '#34d399', '#f59e0b', '#f472b6', '#60a5fa
 const PLAY_BEHAVIORS: { value: PlayBehavior; label: string; hint: string }[] = [
   { value: 'tray', label: 'Cerrar a bandeja', hint: 'Libera la RAM de Chromium mientras juegas' },
   { value: 'minimize', label: 'Minimizar', hint: 'Oculta la ventana pero sigue en memoria' },
-  { value: 'keep', label: 'Mantener abierto', hint: 'No toca la ventana al arrancar el juego' }
+  { value: 'keep', label: 'Mantener abierto', hint: 'No toca la ventana al arrancar el juego' },
+  {
+    value: 'quit',
+    label: 'Cerrar GEAR del todo',
+    hint: 'Máxima RAM: cierra GEAR; Minecraft sigue abierto'
+  }
 ]
 
 export function SettingsPage() {
@@ -53,6 +58,7 @@ export function SettingsPage() {
   const [storageChoice, setStorageChoice] = useState<StorageProbe | null>(null)
   const [moving, setMoving] = useState(false)
   const [metrics, setMetrics] = useState<AppMetrics | null>(null)
+  const [discordId, setDiscordId] = useState(settings?.discordClientId || '')
 
   useEffect(() => {
     let active = true
@@ -72,6 +78,7 @@ export function SettingsPage() {
     setJvmArgs(settings.jvmArgs)
     setCustomCss(settings.customCss)
     setRam(settings.defaultRamMb)
+    setDiscordId(settings.discordClientId || '')
   }, [settings])
 
   const gameBusy = game.state === 'preparing' || game.state === 'launching' || game.state === 'running'
@@ -491,12 +498,58 @@ export function SettingsPage() {
           </p>
         )}
 
+        {settings.playBehavior === 'quit' && (
+          <p className="pb-3 text-[10.5px] leading-relaxed text-amber-200/60">
+            Máxima RAM: GEAR se cierra por completo al arrancar Minecraft, que sigue abierto por su
+            cuenta. No podrás detener el juego desde GEAR, ver sus logs ni volverá solo al salir;
+            tendrás que abrir GEAR de nuevo. Úsalo solo si necesitas liberar memoria.
+          </p>
+        )}
+
         <Row title="Mostrar snapshots" description="Incluye versiones de desarrollo en la lista.">
           <Toggle
             checked={settings.showSnapshots}
             onChange={(showSnapshots) => void updateSettings({ showSnapshots })}
           />
         </Row>
+
+        <Row
+          title="Discord Rich Presence"
+          description="Muestra la instancia y el tiempo jugado en tu perfil de Discord."
+        >
+          <Toggle
+            checked={settings.discordRpc}
+            onChange={(discordRpc) => void updateSettings({ discordRpc })}
+          />
+        </Row>
+
+        {settings.discordRpc && (
+          <div className="pb-3">
+            <label className="label">Application ID de Discord</label>
+            <div className="flex gap-2">
+              <input
+                className="input flex-1"
+                value={discordId}
+                onChange={(event) => setDiscordId(event.target.value)}
+                placeholder="123456789012345678"
+                maxLength={40}
+              />
+              <button
+                onClick={async () => {
+                  await updateSettings({ discordClientId: discordId.trim() })
+                  toast('Discord Rich Presence actualizado', 'success')
+                }}
+                className="btn btn-ghost px-3 py-1.5 text-[11px]"
+              >
+                Guardar
+              </button>
+            </div>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-white/25">
+              Crea una aplicación en Discord Developer Portal, copia el Application ID y pégalo aquí.
+              No necesitas bot ni permisos.
+            </p>
+          </div>
+        )}
       </Section>
 
       <Section
@@ -560,6 +613,8 @@ export function SettingsPage() {
                 showSnapshots: false,
                 closeOnPlay: false,
                 playBehavior: 'tray',
+                discordRpc: false,
+                discordClientId: '',
                 customCss: ''
               })
               await refresh()

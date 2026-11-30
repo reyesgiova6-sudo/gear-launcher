@@ -90,9 +90,10 @@ export async function installContent(params: {
   versionId: string
   type: ContentType
   worldName?: string
+  signal?: AbortSignal
   onProgress?: (current: number, total: number, label: string) => void
 }): Promise<string[]> {
-  const { instanceId, versionId, type, worldName, onProgress } = params
+  const { instanceId, versionId, type, worldName, signal, onProgress } = params
   const instance = await getInstance(instanceId)
   const version = await getVersion(versionId)
 
@@ -120,7 +121,7 @@ export async function installContent(params: {
     if (!file) throw new Error('La versión no tiene archivos descargables')
     const dest = join(folder, basename(file.filename))
     onProgress?.(0, 1, file.filename)
-    await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size })
+    await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size, signal })
     if (current && current.fileName !== basename(file.filename)) {
       await fs.rm(join(folder, current.fileName), { force: true })
     }
@@ -136,6 +137,7 @@ export async function installContent(params: {
     folder,
     visited,
     existing: existingMap,
+    signal,
     depth: 0,
     onProgress
   })
@@ -149,10 +151,11 @@ async function installModTree(options: {
   folder: string
   visited: Set<string>
   existing: Map<string, InstalledContent>
+  signal?: AbortSignal
   depth: number
   onProgress?: (current: number, total: number, label: string) => void
 }): Promise<string[]> {
-  const { instance, version, folder, visited, existing, depth, onProgress } = options
+  const { instance, version, folder, visited, existing, signal, depth, onProgress } = options
   if (visited.has(version.project_id)) return []
   visited.add(version.project_id)
 
@@ -164,7 +167,7 @@ async function installModTree(options: {
   if (file) {
     const dest = join(folder, basename(file.filename))
     onProgress?.(0, 1, file.filename)
-    await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size })
+    await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size, signal })
     if (current && current.fileName !== basename(file.filename)) {
       await fs.rm(join(folder, current.fileName), { force: true })
     }

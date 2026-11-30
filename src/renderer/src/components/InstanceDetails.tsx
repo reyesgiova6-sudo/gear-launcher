@@ -47,6 +47,7 @@ import {
   type InstanceLog,
   type ModIconInfo,
   type ModUpdate,
+  type PackState,
   type ScreenshotInfo,
   type ServerStatus,
   type WorldInfo
@@ -115,6 +116,7 @@ export function InstanceDetails({
   const [checkingUpdates, setCheckingUpdates] = useState<InstanceContentType | null>(null)
   const [updatingMod, setUpdatingMod] = useState<string | null>(null)
   const [resourceTab, setResourceTab] = useState<'resourcepacks' | 'shaderpacks'>('resourcepacks')
+  const [packState, setPackState] = useState<PackState | null>(null)
 
   const running = game.instanceId === instance.id && game.state !== 'idle' && game.state !== 'exited'
 
@@ -220,14 +222,52 @@ export function InstanceDetails({
   useEffect(() => {
     if (tab === 'logs' && !log) void loadLog()
     if (tab === 'servers' && !serversLoaded && !loadingServers) void loadServers()
+    if (tab === 'resources' && !packState) void loadPackState()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
+
+  async function loadPackState(): Promise<void> {
+    try {
+      setPackState(await window.gear.instances.packState(instance.id))
+    } catch {
+      setPackState(null)
+    }
+  }
+
+  async function movePack(index: number, delta: number): Promise<void> {
+    if (!packState) return
+    const target = index + delta
+    if (target < 0 || target >= packState.order.length) return
+    const order = [...packState.order]
+    const [item] = order.splice(index, 1)
+    order.splice(target, 0, item)
+    setPackState({ ...packState, order })
+    try {
+      await window.gear.instances.setPackOrder(instance.id, order)
+    } catch (error) {
+      toast(errorText(error), 'error')
+      await loadPackState()
+    }
+  }
+
+  async function chooseShader(name: string | null): Promise<void> {
+    if (!packState) return
+    try {
+      setPackState({ ...packState, shader: name })
+      await window.gear.instances.setShader(instance.id, name)
+      toast(name ? `Shader activo: ${name}` : 'Shader desactivado', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+      await loadPackState()
+    }
+  }
 
   async function toggleFile(type: InstanceContentType, file: InstanceFile): Promise<void> {
     try {
       setBusy(file.name)
       await window.gear.instances.toggleFile(instance.id, type, file.name)
       await loadFiles(type)
+      if (type !== 'mods') void loadPackState()
     } catch (error) {
       toast(errorText(error), 'error')
     } finally {
@@ -676,6 +716,79 @@ export function InstanceDetails({
                     </span>
                   </button>
                 </div>
+
+                {resourceTab === 'resourcepacks' && packState && (
+                  <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                    <div className="mb-2">
+                      <h3 className="text-[12px] font-semibold text-white/80">Orden de carga</h3>
+                      <p className="text-[10px] text-white/30">
+                        Arriba se aplica primero. Se guarda en options.txt.
+                      </p>
+                    </div>
+                    {packState.order.length === 0 ? (
+                      <p className="py-3 text-center text-[10.5px] text-white/30">
+                        Activa alguna textura para ordenarla.
+                      </p>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        {packState.order.map((name, index) => (
+                          <div
+                            key={name}
+                            className="flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.03] px-2 py-1.5"
+                          >
+                            <span className="w-4 text-center text-[9.5px] text-white/30">
+                              {index + 1}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-[10.5px] text-white/65">
+                              {name}
+                            </span>
+                            <button
+                              onClick={() => void movePack(index, -1)}
+                              disabled={index === 0}
+                              className="rounded px-1.5 py-0.5 text-white/40 transition hover:bg-white/10 hover:text-white disabled:opacity-20"
+                              title="Subir"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              onClick={() => void movePack(index, 1)}
+                              disabled={index === packState.order.length - 1}
+                              className="rounded px-1.5 py-0.5 text-white/40 transition hover:bg-white/10 hover:text-white disabled:opacity-20"
+                              title="Bajar"
+                            >
+                              ↓
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {resourceTab === 'shaderpacks' && packState && (
+                  <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                    <div>
+                      <h3 className="text-[12px] font-semibold text-white/80">Shader activo</h3>
+                      <p className="text-[10px] text-white/30">
+                        Iris cargará este shader al entrar al juego.
+                      </p>
+                    </div>
+                    <select
+                      value={packState.shader || ''}
+                      onChange={(event) => void chooseShader(event.target.value || null)}
+                      className="input h-9 w-full max-w-[280px] text-[11px]"
+                    >
+                      <option value="">Ninguno</option>
+                      {files.shaderpacks
+                        .filter((file) => file.enabled)
+                        .map((file) => (
+                          <option key={file.name} value={file.name}>
+                            {file.name}
+                          </option>
+                        ))}
+                    </select>
+                  </section>
+                )}
 
                 <UpdatesPanel
                   label={resourceTab === 'resourcepacks' ? 'texturas' : 'shaders'}

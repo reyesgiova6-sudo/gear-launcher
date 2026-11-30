@@ -23,6 +23,7 @@ import type {
   MrProjectDetail,
   MrSearchResponse,
   MrVersion,
+  PackState,
   ProgressEvent,
   ScreenshotInfo,
   ServerStatus,
@@ -129,6 +130,9 @@ export interface GearApi {
     checkUpdates(id: string, type: InstanceContentType): Promise<ModUpdate[]>
     applyUpdate(id: string, type: InstanceContentType, update: ModUpdate): Promise<void>
     installed(id: string, type: InstanceContentType): Promise<InstalledContent[]>
+    packState(id: string): Promise<PackState>
+    setPackOrder(id: string, order: string[]): Promise<void>
+    setShader(id: string, name: string | null): Promise<void>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>
@@ -190,6 +194,9 @@ export interface GearApi {
   logs: {
     get(): Promise<LaunchLogLine[]>
     clear(): Promise<void>
+  }
+  progress: {
+    cancel(id: string): void
   }
   window: {
     isMaximized(): Promise<boolean>

@@ -69,7 +69,7 @@ export interface Account {
   msaFlow?: 'legacy' | 'v2'
 }
 
-export type PlayBehavior = 'tray' | 'minimize' | 'keep'
+export type PlayBehavior = 'tray' | 'minimize' | 'keep' | 'quit'
 
 export interface Settings {
   accent: string
@@ -88,6 +88,7 @@ export interface Settings {
   dataDir: string
   customCss: string
   discordRpc: boolean
+  discordClientId: string
   autoUpdateMods: boolean
 }
 
@@ -206,6 +207,12 @@ export interface InstalledContent {
   projectId: string
   versionId: string
   versionNumber: string
+}
+
+export interface PackState {
+  order: string[]
+  incompatible: string[]
+  shader: string | null
 }
 
 export interface UpdateInfo {

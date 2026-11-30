@@ -85,12 +85,17 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Tienda sin duplicados**: detecta instalado, muestra Instalado/Actualizar y reemplaza el archivo.
 - [x] **Dependencias** comprobadas para no duplicarlas.
 
-## 1.0.0 — Pendiente
+## 1.0.0 — completado (parcial)
 
-- [ ] **Orden de resource packs/shaders** en `options.txt`.
-- [ ] **Cola de descargas** con pausar/cancelar/reintentar.
-- [ ] **Discord Rich Presence** configurable.
-- [ ] **Modo extremo** de RAM.
+- [x] **Orden de resource packs** en `options.txt`.
+- [x] **Shader activo** en Iris.
+- [x] **Discord Rich Presence** configurable.
+- [x] **Modo extremo** de RAM con `cmd start` + argfile.
+- [x] **Cancelar descargas** activas.
+
+## 1.1.0 — Pendiente
+
+- [ ] **Cola de descargas** con pausar/reanudar.
 - [ ] **Virtualizar listas** y cachear iconos/avatares.
 - [ ] **i18n ES/EN** y atajos.
 - [ ] **Separar `src/main/index.ts`**.
