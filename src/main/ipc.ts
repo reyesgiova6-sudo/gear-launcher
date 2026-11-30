@@ -14,10 +14,15 @@ import {
   exportInstance,
   importInstance,
   listBackups,
+  listInstanceFiles,
   listInstances,
   listMods,
+  listScreenshots,
   listWorlds,
+  readInstanceLog,
+  removeInstanceFile,
   restoreWorldBackup,
+  toggleInstanceFile,
   toggleMod,
   updateInstance
 } from './core/instances'
@@ -56,6 +61,7 @@ import {
   idSchema,
   installPayloadSchema,
   instancePatchSchema,
+  instanceContentSchema,
   localSkinSchema,
   offlineNameSchema,
   optionalNameSchema,
@@ -385,6 +391,34 @@ export function registerIpc(): void {
 
   ipcMain.handle('instances:duplicate', async (_event, rawId) =>
     duplicateInstance(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('instances:files', async (_event, rawId, rawType) =>
+    listInstanceFiles(parseInput(idSchema, rawId), parseInput(instanceContentSchema, rawType))
+  )
+
+  ipcMain.handle('instances:toggleFile', async (_event, rawId, rawType, rawName) => {
+    await toggleInstanceFile(
+      parseInput(idSchema, rawId),
+      parseInput(instanceContentSchema, rawType),
+      parseInput(safeFileNameSchema, rawName)
+    )
+  })
+
+  ipcMain.handle('instances:removeFile', async (_event, rawId, rawType, rawName) => {
+    await removeInstanceFile(
+      parseInput(idSchema, rawId),
+      parseInput(instanceContentSchema, rawType),
+      parseInput(safeFileNameSchema, rawName)
+    )
+  })
+
+  ipcMain.handle('instances:log', async (_event, rawId) =>
+    readInstanceLog(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('instances:screenshots', async (_event, rawId) =>
+    listScreenshots(parseInput(idSchema, rawId))
   )
 
   ipcMain.handle('instances:export', async (_event, rawId) => {

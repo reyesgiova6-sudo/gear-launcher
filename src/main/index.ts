@@ -93,6 +93,14 @@ function createWindow(): BrowserWindow {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools()
   })
 
+  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    if (level >= 2) console.log(`[renderer:${level}]`, message, `${sourceId}:${line}`)
+  })
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    console.error('[renderer-gone]', details.reason, details.exitCode)
+  })
+
   if (process.env['ELECTRON_RENDERER_URL']) {
     void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -506,6 +514,19 @@ async function runScreenshot(): Promise<void> {
     `document.querySelector('[data-page="instances"]')?.click()`
   )
   await capture('instances', 1600)
+  await mainWindow.webContents.executeJavaScript(
+    `document.querySelector('[data-action="instance-actions"]')?.click()`
+  )
+  await capture('instance-actions', 1200)
+  console.log('[screenshot] abriendo instancia')
+  await mainWindow.webContents.executeJavaScript(
+    `document.querySelector('[data-action="open-instance"]')?.click()`
+  )
+  console.log('[screenshot] instancia abierta')
+  await capture('instance-details', 2600)
+  await mainWindow.webContents.executeJavaScript(
+    `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`
+  )
   await mainWindow.webContents.executeJavaScript(
     `document.querySelector('[data-action="new-instance"]')?.click()`
   )

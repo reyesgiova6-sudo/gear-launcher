@@ -123,6 +123,29 @@ export interface BackupInfo {
   createdAt: number
 }
 
+export type InstanceContentType = 'mods' | 'resourcepacks' | 'shaderpacks'
+
+export interface InstanceFile {
+  name: string
+  size: number
+  enabled: boolean
+  modified: number
+}
+
+export interface ScreenshotInfo {
+  name: string
+  dataUrl: string
+  size: number
+  modified: number
+}
+
+export interface InstanceLog {
+  name: string
+  content: string
+  size: number
+  modified: number
+}
+
 export interface UpdateInfo {
   version: string
   notes: string

@@ -49,6 +49,13 @@ const api: GearApi = {
     duplicate: (id) => ipcRenderer.invoke('instances:duplicate', id),
     export: (id) => ipcRenderer.invoke('instances:export', id),
     import: () => ipcRenderer.invoke('instances:import'),
+    files: (id, type) => ipcRenderer.invoke('instances:files', id, type),
+    toggleFile: (id, type, fileName) =>
+      ipcRenderer.invoke('instances:toggleFile', id, type, fileName),
+    removeFile: (id, type, fileName) =>
+      ipcRenderer.invoke('instances:removeFile', id, type, fileName),
+    log: (id) => ipcRenderer.invoke('instances:log', id),
+    screenshots: (id) => ipcRenderer.invoke('instances:screenshots', id),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
     toggleMod: (id, fileName) => ipcRenderer.invoke('instances:toggleMod', id, fileName),
     removeMod: (id, fileName) => ipcRenderer.invoke('instances:removeMod', id, fileName),

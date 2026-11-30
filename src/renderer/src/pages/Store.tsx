@@ -37,7 +37,7 @@ const SORTS: { value: Sort; label: string }[] = [
 ]
 
 export function StorePage() {
-  const { instances, toast, focusInstanceId } = useApp()
+  const { instances, toast, focusInstanceId, focusType } = useApp()
   const [tab, setTab] = usePersistentState<ContentType>('gear:store-tab', 'mod')
   const [targetId, setTargetId] = usePersistentState<string>('gear:store-instance', '')
   const [query, setQuery] = useState('')
@@ -53,6 +53,11 @@ export function StorePage() {
     if (focusInstanceId) setTargetId(focusInstanceId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusInstanceId])
+
+  useEffect(() => {
+    if (focusType) setTab(focusType)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusType])
 
   const target: Instance | undefined =
     instances.find((instance) => instance.id === targetId) || instances[0]

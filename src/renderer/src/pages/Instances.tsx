@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../state/AppContext'
 import { Modal } from '../components/Modal'
+import { InstanceDetails } from '../components/InstanceDetails'
 import { Combobox } from '../components/Combobox'
 import { Toggle } from '../components/Toggle'
 import {
@@ -44,6 +45,7 @@ export function InstancesPage() {
   const [deleting, setDeleting] = useState<Instance | null>(null)
   const [actionsFor, setActionsFor] = useState<Instance | null>(null)
   const [backupsFor, setBackupsFor] = useState<Instance | null>(null)
+  const [detailsFor, setDetailsFor] = useState<Instance | null>(null)
   const [importing, setImporting] = useState(false)
   const handledFocus = useRef<string | undefined>(undefined)
 
@@ -218,6 +220,7 @@ export function InstancesPage() {
                     <button
                       onClick={() => setActionsFor(instance)}
                       title="Más acciones"
+                      data-action="instance-actions"
                       className="rounded-lg border border-white/10 bg-white/5 p-2 text-white/55 transition hover:bg-white/10 hover:text-white"
                     >
                       <MoreVertical size={14} />
@@ -283,8 +286,19 @@ export function InstancesPage() {
         >
           <div className="grid gap-2">
             <ActionRow
+              icon={Boxes}
+              label="Abrir instancia"
+              description="Ver mods, recursos, mundos, capturas y logs."
+              action="open-instance"
+              onClick={() => {
+                const target = actionsFor
+                setActionsFor(null)
+                setDetailsFor(target)
+              }}
+            />
+            <ActionRow
               icon={Settings2}
-              label="Editar"
+              label="Editar ajustes"
               description="Nombre, versión, RAM y Java."
               onClick={() => {
                 const target = actionsFor
@@ -331,6 +345,18 @@ export function InstancesPage() {
 
       {backupsFor && (
         <BackupsModal instance={backupsFor} onClose={() => setBackupsFor(null)} />
+      )}
+
+      {detailsFor && (
+        <InstanceDetails
+          instance={detailsFor}
+          onClose={() => setDetailsFor(null)}
+          onEdit={() => {
+            const target = detailsFor
+            setDetailsFor(null)
+            setEditing(target)
+          }}
+        />
       )}
 
       {deleting && (
@@ -810,17 +836,20 @@ function ActionRow({
   label,
   description,
   danger,
+  action,
   onClick
 }: {
   icon: LucideIcon
   label: string
   description: string
   danger?: boolean
+  action?: string
   onClick: () => void
 }): ReactElement {
   return (
     <button
       onClick={onClick}
+      data-action={action}
       className={cn(
         'flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.06]',
         danger && 'hover:border-rose-400/30 hover:bg-rose-500/[0.06]'

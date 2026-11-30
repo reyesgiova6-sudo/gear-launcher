@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import AdmZip from 'adm-zip'
+import { nativeImage } from 'electron'
 import { getConfig, mutateConfig, saveConfig } from './store'
 import { instanceDir, paths } from './paths'
 import { exists } from './download'
@@ -9,8 +10,12 @@ import { slugify } from '../../shared/slug'
 import type {
   BackupInfo,
   Instance,
+  InstanceContentType,
+  InstanceFile,
+  InstanceLog,
   LoaderType,
   ModFile,
+  ScreenshotInfo,
   WorldInfo,
   CreateInstanceInput
 } from '../../shared/types'
@@ -373,4 +378,128 @@ export async function deleteWorldBackup(instanceId: string, name: string): Promi
     throw new Error('Nombre de backup no válido')
   }
   await fs.rm(join(backupDir(instanceId), name), { force: true })
+}
+
+// ---------------------------------------------------------------------------
+// Contenido, logs y capturas de una instancia
+// ---------------------------------------------------------------------------
+
+export async function listInstanceFiles(
+  id: string,
+  type: InstanceContentType
+): Promise<InstanceFile[]> {
+  const dir = join(instanceDir(id), type)
+  await fs.mkdir(dir, { recursive: true })
+  const entries = await fs.readdir(dir, { withFileTypes: true })
+  const files: InstanceFile[] = []
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+    const lower = entry.name.toLowerCase()
+    if (!/\.(jar|zip)(\.disabled)?$/.test(lower)) continue
+    const stat = await fs.stat(join(dir, entry.name))
+    files.push({
+      name: entry.name,
+      size: stat.size,
+      enabled: !lower.endsWith('.disabled'),
+      modified: stat.mtimeMs
+    })
+  }
+  return files.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function toggleInstanceFile(
+  id: string,
+  type: InstanceContentType,
+  fileName: string
+): Promise<void> {
+  const dir = join(instanceDir(id), type)
+  const full = join(dir, fileName)
+  if (fileName.toLowerCase().endsWith('.disabled')) {
+    await fs.rename(full, join(dir, fileName.replace(/\.disabled$/i, '')))
+  } else {
+    await fs.rename(full, `${full}.disabled`)
+  }
+}
+
+export async function removeInstanceFile(
+  id: string,
+  type: InstanceContentType,
+  fileName: string
+): Promise<void> {
+  await fs.rm(join(instanceDir(id), type, fileName), { force: true })
+}
+
+export async function readInstanceLog(id: string): Promise<InstanceLog | null> {
+  const dir = join(instanceDir(id), 'logs')
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    const logs = entries.filter((entry) => entry.isFile() && /\.(log|txt)$/i.test(entry.name))
+    if (logs.length === 0) return null
+    const preferred =
+      logs.find((entry) => entry.name.toLowerCase() === 'latest.log') ||
+      logs.sort((a, b) => b.name.localeCompare(a.name))[0]
+    const full = join(dir, preferred.name)
+    const stat = await fs.stat(full)
+    const start = Math.max(0, stat.size - 300_000)
+    const length = stat.size - start
+    const buffer = Buffer.alloc(length)
+    const handle = await fs.open(full, 'r')
+    try {
+      await handle.read(buffer, 0, length, start)
+    } finally {
+      await handle.close()
+    }
+    return {
+      name: preferred.name,
+      content: buffer.toString('utf8'),
+      size: stat.size,
+      modified: stat.mtimeMs
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function listScreenshots(id: string, limit = 36): Promise<ScreenshotInfo[]> {
+  const dir = join(instanceDir(id), 'screenshots')
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    const images = entries.filter((entry) => entry.isFile() && /\.(png|jpe?g)$/i.test(entry.name))
+    const stats = await Promise.all(
+      images.map(async (entry) => {
+        const full = join(dir, entry.name)
+        try {
+          const stat = await fs.stat(full)
+          return { name: entry.name, full, size: stat.size, modified: stat.mtimeMs }
+        } catch {
+          return null
+        }
+      })
+    )
+    const ordered = stats
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .sort((a, b) => b.modified - a.modified)
+      .slice(0, limit)
+
+    const screenshots: ScreenshotInfo[] = []
+    for (const item of ordered) {
+      try {
+        const thumbnail = await nativeImage.createThumbnailFromPath(item.full, {
+          width: 320,
+          height: 180
+        })
+        screenshots.push({
+          name: item.name,
+          dataUrl: thumbnail.toDataURL(),
+          size: item.size,
+          modified: item.modified
+        })
+      } catch {
+        /* imagen no compatible */
+      }
+    }
+    return screenshots
+  } catch {
+    return []
+  }
 }

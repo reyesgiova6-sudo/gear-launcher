@@ -7,6 +7,9 @@ import type {
   GameStatus,
   InstallResult,
   Instance,
+  InstanceContentType,
+  InstanceFile,
+  InstanceLog,
   JavaInfo,
   LaunchLogLine,
   LoaderType,
@@ -17,6 +20,7 @@ import type {
   MrSearchResponse,
   MrVersion,
   ProgressEvent,
+  ScreenshotInfo,
   Settings,
   SkinData,
   StorageInfo,
@@ -107,6 +111,11 @@ export interface GearApi {
     duplicate(id: string): Promise<Instance>
     export(id: string): Promise<string | null>
     import(): Promise<Instance | null>
+    files(id: string, type: InstanceContentType): Promise<InstanceFile[]>
+    toggleFile(id: string, type: InstanceContentType, fileName: string): Promise<void>
+    removeFile(id: string, type: InstanceContentType, fileName: string): Promise<void>
+    log(id: string): Promise<InstanceLog | null>
+    screenshots(id: string): Promise<ScreenshotInfo[]>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>

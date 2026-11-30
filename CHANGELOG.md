@@ -2,6 +2,19 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.5.0 — 2026-11-29
+
+### Añadido
+
+- **Ventana de instancia completa** (estilo Prism): Resumen, Mods, Recursos, Mundos, Capturas,
+  Logs y Ajustes.
+- **Mods**: activar/desactivar, eliminar y añadir desde Modrinth filtrado por la instancia.
+- **Resource packs y shaders**: listar, activar/desactivar, eliminar y añadir.
+- **Mundos**: abrir cada mundo y gestionar backups (crear, restaurar, eliminar).
+- **Capturas**: miniaturas de las screenshots de la instancia.
+- **Logs**: ver `logs/latest.log` sin salir del launcher.
+- **Notas** por instancia.
+
 ## 0.4.1 — 2026-11-29
 
 ### Corregido

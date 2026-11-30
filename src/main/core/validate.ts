@@ -115,6 +115,8 @@ export const localSkinSchema = z.object({
 
 export const storagePathSchema = z.string().min(2).max(400)
 
+export const instanceContentSchema = z.enum(['mods', 'resourcepacks', 'shaderpacks'])
+
 export const versionFiltersSchema = z.object({
   mcVersion: z.string().max(40).optional(),
   loader: z.string().max(40).optional()

@@ -12,6 +12,7 @@ import {
 import type {
   Account,
   AppConfig,
+  ContentType,
   GameStatus,
   Instance,
   ProgressEvent,
@@ -37,8 +38,9 @@ interface AppContextValue {
   appVersion: string
   page: Page
   focusInstanceId: string | undefined
+  focusType: ContentType | undefined
   toasts: ToastItem[]
-  navigate: (page: Page, options?: { instanceId?: string }) => void
+  navigate: (page: Page, options?: { instanceId?: string; contentType?: ContentType }) => void
   toast: (message: string, type?: ToastItem['type']) => void
   dismissToast: (id: number) => void
   refresh: () => Promise<void>
@@ -57,6 +59,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const [appVersion, setAppVersion] = useState('0.2.0')
   const [page, setPage] = useState<Page>('home')
   const [focusInstanceId, setFocusInstanceId] = useState<string | undefined>(undefined)
+  const [focusType, setFocusType] = useState<ContentType | undefined>(undefined)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const gameRef = useRef(game)
   gameRef.current = game
@@ -167,10 +170,14 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
     setConfig((current) => (current ? { ...current, settings } : current))
   }, [])
 
-  const navigate = useCallback((next: Page, options?: { instanceId?: string }) => {
-    setPage(next)
-    setFocusInstanceId(options?.instanceId)
-  }, [])
+  const navigate = useCallback(
+    (next: Page, options?: { instanceId?: string; contentType?: ContentType }) => {
+      setPage(next)
+      setFocusInstanceId(options?.instanceId)
+      setFocusType(options?.contentType)
+    },
+    []
+  )
 
   const play = useCallback(
     async (instanceId: string) => {
@@ -211,6 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
     appVersion,
     page,
     focusInstanceId,
+    focusType,
     toasts,
     navigate,
     toast,

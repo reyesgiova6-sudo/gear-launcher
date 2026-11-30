@@ -43,14 +43,23 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Backups de mundos** con crear, restaurar y eliminar.
 - [x] **Lista blanca de dominios** en enlaces externos.
 
-## 0.5.0 — Lote 3 (rendimiento y funciones)
+## 0.5.0 — completado
 
-- [ ] **Modo extremo**: cerrar GEAR al jugar (0 MB) y reabrir al salir con un vigilante ligero.
-- [ ] **Virtualizar listas** (tienda, instancias, mods) y cachear iconos/avatares en disco.
+- [x] **Ventana de instancia** con Resumen, Mods, Recursos, Mundos, Capturas, Logs y Ajustes.
+- [x] Activar/desactivar y eliminar mods, resource packs y shaders.
+- [x] Añadir contenido desde Modrinth filtrado por instancia y tipo.
+- [x] Mundos: abrir cada mundo y backups con restaurar.
+- [x] Capturas y logs dentro del launcher.
+- [x] Notas por instancia.
+
+## 0.6.0 — Lote 4
+
+- [ ] **Modo extremo**: cerrar GEAR al jugar y reabrir al salir con un vigilante ligero.
+- [ ] **Virtualizar listas** y cachear iconos/avatares en disco.
 - [ ] **Varias cuentas** con cambio rápido en la barra lateral.
-- [ ] **Actualizar mods instalados**, dependencias y conflictos/duplicados.
+- [ ] **Actualizar mods instalados** (detección por hash + última versión compatible).
 - [ ] **Lista de servidores** con ping, MOTD y jugadores online.
-- [ ] **Galería de capturas** y gestión de shaders/texturas.
+- [ ] **Galería de capturas** a pantalla completa y gestión avanzada de shaders.
 - [ ] **i18n ES/EN**, atajos de teclado y accesibilidad.
 - [ ] **Crash reporter local opcional** con consentimiento.
 - [ ] **Separar `src/main/index.ts`** en módulos.
