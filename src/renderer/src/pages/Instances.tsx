@@ -206,9 +206,17 @@ export function InstancesPage() {
                     background: `radial-gradient(120% 180% at 100% 0%, ${instance.color}45 0%, transparent 65%), linear-gradient(100deg, rgba(255,255,255,0.04), transparent)`
                   }}
                 >
-                  <span className="absolute -top-2 right-3 select-none text-[56px] leading-none drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]">
-                    {instance.emoji}
-                  </span>
+                  {instance.icon ? (
+                    <img
+                      src={instance.icon}
+                      alt=""
+                      className="absolute right-3 top-2 h-12 w-12 rounded-lg object-cover ring-1 ring-white/10"
+                    />
+                  ) : (
+                    <span className="absolute -top-2 right-3 select-none text-[56px] leading-none drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]">
+                      {instance.emoji}
+                    </span>
+                  )}
                   <span
                     className="chip border-transparent"
                     style={{
@@ -472,7 +480,27 @@ function InstanceFormModal({
   const [ram, setRam] = useState(instance?.ramMb || config?.settings.defaultRamMb || 4096)
   const [jvmArgs, setJvmArgs] = useState(instance?.jvmArgs || '')
   const [group, setGroup] = useState(instance?.group || '')
+  const [icon, setIcon] = useState(instance?.icon || '')
   const [busy, setBusy] = useState(false)
+
+  async function pickIcon(file: File): Promise<void> {
+    try {
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 64
+      const context = canvas.getContext('2d')
+      if (!context) return
+      const scale = Math.max(64 / bitmap.width, 64 / bitmap.height)
+      const width = bitmap.width * scale
+      const height = bitmap.height * scale
+      context.drawImage(bitmap, (64 - width) / 2, (64 - height) / 2, width, height)
+      bitmap.close()
+      setIcon(canvas.toDataURL('image/png'))
+    } catch {
+      toast('No se pudo leer la imagen', 'error')
+    }
+  }
 
   useEffect(() => {
     if (!editing && !mcVersion && versions.length > 0) setMcVersion(versions[0].id)
@@ -520,7 +548,8 @@ function InstanceFormModal({
           color,
           ramMb: ram,
           jvmArgs,
-          group: group.trim() || undefined
+          group: group.trim() || undefined,
+          icon: icon || undefined
         })
         await onSaved(instance)
         return
@@ -542,7 +571,8 @@ function InstanceFormModal({
         emoji,
         color,
         jvmArgs,
-        group: group.trim() || undefined
+        group: group.trim() || undefined,
+        icon: icon || undefined
       })
       await onSaved(created)
     } catch (error) {
@@ -604,6 +634,38 @@ function InstanceFormModal({
                 {option}
               </button>
             ))}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {icon && (
+              <img
+                src={icon}
+                alt="Icono"
+                className="h-10 w-10 rounded-lg object-cover ring-1 ring-white/10"
+              />
+            )}
+            <label className="btn btn-ghost cursor-pointer px-3 py-1.5 text-[10.5px]">
+              <Upload size={12} />
+              {icon ? 'Cambiar imagen' : 'Subir imagen'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (file) void pickIcon(file)
+                  event.target.value = ''
+                }}
+              />
+            </label>
+            {icon && (
+              <button
+                onClick={() => setIcon('')}
+                className="flex items-center gap-1 text-[10.5px] text-white/35 transition hover:text-rose-300"
+              >
+                <Trash2 size={12} />
+                Quitar
+              </button>
+            )}
           </div>
           <label className="label mt-3">Color</label>
           <div className="flex gap-2">

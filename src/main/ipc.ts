@@ -8,10 +8,13 @@ import {
   createInstance,
   createWorldBackup,
   deleteInstance,
+  deleteWorld,
   deleteWorldBackup,
   directorySize,
   duplicateInstance,
+  duplicateWorld,
   exportInstance,
+  exportWorld,
   getModIcons,
   importInstance,
   listBackups,
@@ -22,6 +25,7 @@ import {
   listWorlds,
   readInstanceLog,
   removeInstanceFile,
+  renameWorld,
   restoreWorldBackup,
   toggleInstanceFile,
   toggleMod,
@@ -78,7 +82,8 @@ import {
   skinUploadSchema,
   storagePathSchema,
   versionFiltersSchema,
-  versionTagSchema
+  versionTagSchema,
+  worldNameSchema
 } from './core/validate'
 import type { Account, AppConfig } from '../shared/types'
 
@@ -491,6 +496,36 @@ export function registerIpc(): void {
   ipcMain.handle('backups:delete', async (_event, rawId, rawName) =>
     deleteWorldBackup(parseInput(idSchema, rawId), parseInput(safeFileNameSchema, rawName))
   )
+
+  ipcMain.handle('worlds:rename', async (_event, rawId, rawOld, rawNew) =>
+    renameWorld(
+      parseInput(idSchema, rawId),
+      parseInput(worldNameSchema, rawOld),
+      parseInput(worldNameSchema, rawNew)
+    )
+  )
+
+  ipcMain.handle('worlds:duplicate', async (_event, rawId, rawName) =>
+    duplicateWorld(parseInput(idSchema, rawId), parseInput(worldNameSchema, rawName))
+  )
+
+  ipcMain.handle('worlds:delete', async (_event, rawId, rawName) =>
+    deleteWorld(parseInput(idSchema, rawId), parseInput(worldNameSchema, rawName))
+  )
+
+  ipcMain.handle('worlds:export', async (_event, rawId, rawName) => {
+    const id = parseInput(idSchema, rawId)
+    const name = parseInput(worldNameSchema, rawName)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exportar mundo',
+      defaultPath: `${name}.zip`,
+      filters: [{ name: 'Mundo de Minecraft', extensions: ['zip'] }]
+    }
+    const win = windowRef()
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    return exportWorld(id, name, result.filePath)
+  })
 
   ipcMain.handle('game:status', () => getGameStatus())
   ipcMain.handle('game:launch', async (_event, rawId) => {

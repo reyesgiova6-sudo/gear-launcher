@@ -1,6 +1,6 @@
 import { promises as fs, createReadStream } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join, sep, basename } from 'node:path'
 import AdmZip from 'adm-zip'
 import { nativeImage } from 'electron'
 import { getConfig, mutateConfig, saveConfig } from './store'
@@ -73,6 +73,7 @@ export async function createInstance(input: CreateInstanceInput): Promise<Instan
     ramMb: input.ramMb || config.settings.defaultRamMb,
     jvmArgs: input.jvmArgs || '',
     group: input.group?.trim() || undefined,
+    icon: input.icon || undefined,
     createdAt: Date.now(),
     playtimeMs: 0,
     installedVersionId: loaderVersionId(input.loader, input.mcVersion, input.loaderVersion)
@@ -168,7 +169,8 @@ export async function exportInstance(id: string, dest: string): Promise<string> 
     ramMb: instance.ramMb,
     jvmArgs: instance.jvmArgs,
     notes: instance.notes || '',
-    group: instance.group || ''
+    group: instance.group || '',
+    icon: instance.icon || ''
   }
   zip.addFile('gear-instance.json', Buffer.from(JSON.stringify(meta, null, 2), 'utf8'))
   zip.addLocalFolder(instanceDir(id))
@@ -190,6 +192,7 @@ export async function importInstance(zipPath: string): Promise<Instance> {
     ramMb?: number
     jvmArgs?: string
     group?: string
+    icon?: string
   }
   try {
     meta = JSON.parse(entry.getData().toString('utf8'))
@@ -207,7 +210,8 @@ export async function importInstance(zipPath: string): Promise<Instance> {
     emoji: meta.emoji,
     ramMb: meta.ramMb,
     jvmArgs: meta.jvmArgs,
-    group: meta.group
+    group: meta.group,
+    icon: meta.icon
   })
 
   const base = instanceDir(instance.id)
@@ -610,4 +614,64 @@ export async function getModIcons(id: string): Promise<Record<string, ModIconInf
   }
 
   return result
+}
+
+// ---------------------------------------------------------------------------
+// Gestión de mundos
+// ---------------------------------------------------------------------------
+
+function cleanWorldName(name: string): string {
+  const clean = name.trim().replace(/[\\/:*?"<>|]/g, '').slice(0, 80)
+  if (!clean) throw new Error('Nombre de mundo no válido')
+  return clean
+}
+
+async function uniqueWorldPath(instanceId: string, base: string): Promise<string> {
+  const saves = join(instanceDir(instanceId), 'saves')
+  const clean = cleanWorldName(base)
+  let candidate = join(saves, clean)
+  let counter = 2
+  while (await exists(candidate)) {
+    candidate = join(saves, `${clean}-${counter++}`)
+  }
+  return candidate
+}
+
+export async function renameWorld(
+  instanceId: string,
+  oldName: string,
+  newName: string
+): Promise<string> {
+  const source = join(instanceDir(instanceId), 'saves', oldName)
+  if (!(await exists(source))) throw new Error('El mundo no existe')
+  const target = await uniqueWorldPath(instanceId, newName)
+  await fs.rename(source, target)
+  return basename(target)
+}
+
+export async function duplicateWorld(instanceId: string, name: string): Promise<string> {
+  const source = join(instanceDir(instanceId), 'saves', name)
+  if (!(await exists(source))) throw new Error('El mundo no existe')
+  const target = await uniqueWorldPath(instanceId, `${name} copia`)
+  await fs.cp(source, target, { recursive: true })
+  return basename(target)
+}
+
+export async function deleteWorld(instanceId: string, name: string): Promise<void> {
+  const target = join(instanceDir(instanceId), 'saves', name)
+  if (!(await exists(target))) throw new Error('El mundo no existe')
+  await fs.rm(target, { recursive: true, force: true })
+}
+
+export async function exportWorld(
+  instanceId: string,
+  name: string,
+  dest: string
+): Promise<string> {
+  const source = join(instanceDir(instanceId), 'saves', name)
+  if (!(await exists(source))) throw new Error('El mundo no existe')
+  const zip = new AdmZip()
+  zip.addLocalFolder(source)
+  zip.writeZip(dest)
+  return dest
 }

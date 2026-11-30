@@ -31,6 +31,7 @@ export interface CreateInstanceInput {
   color?: string
   jvmArgs?: string
   group?: string
+  icon?: string
 }
 
 export interface Instance {
@@ -49,6 +50,7 @@ export interface Instance {
   installedVersionId?: string
   notes?: string
   group?: string
+  icon?: string
 }
 
 export type AccountType = 'offline' | 'microsoft'

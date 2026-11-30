@@ -1,20 +1,19 @@
-## GEAR 0.8.0
+## GEAR 0.9.0
 
-### Servidores
+### Mundos
 
-- Nueva pestaña **Servidores** en cada instancia.
-- Lee `servers.dat` con icono, MOTD, jugadores, ping y versión.
-- Botón **Entrar** con quick play (1.20+/26.x) o `--server` (versiones anteriores).
+En **Instancia → Mundos**:
 
-### Grupos
+- **Renombrar** (con nombre único si ya existe).
+- **Duplicar** el mundo completo.
+- **Exportar** a ZIP con diálogo de guardado.
+- **Eliminar** con confirmación.
 
-- Campo **Grupo** al crear/editar una instancia.
-- Filtros por grupo en la biblioteca y etiqueta en cada tarjeta.
+### Icono de instancia
 
-### Cuentas
-
-- Pulsa el avatar de la barra lateral para **cambiar de cuenta** al instante.
-- «Gestionar cuentas» sigue abriendo la página completa.
+- En el formulario de instancia puedes **subir una imagen** (PNG/JPG).
+- GEAR la recorta a 64×64 y la muestra en la tarjeta y en el banner.
+- Se mantiene el emoji como alternativa y se incluye al exportar/importar.
 
 ### Recordatorio
 

@@ -11,7 +11,7 @@ import { ensureVersion, fetchVanillaVersionJson, collectLibraries, resolveVersio
 import { prepareModdedVersion } from './core/loaders'
 import { getFabricVersions, getNeoForgeVersions } from './core/meta'
 import { downloadJava, ensureJava, inspectJava } from './core/java'
-import { createInstance, deleteInstance, listMods, migrateInstanceFolders } from './core/instances'
+import { createInstance, deleteInstance, listMods, listWorlds, migrateInstanceFolders } from './core/instances'
 import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
@@ -343,6 +343,12 @@ async function runInstanceToolsTest(instanceId?: string): Promise<void> {
           server.online ? ` · ${server.players?.online}/${server.players?.max} · ${server.ping} ms` : ` · ${server.error}`
         }`
       )
+    }
+
+    const worlds = await listWorlds(instance.id)
+    console.log(`[tools] mundos: ${worlds.length}`)
+    for (const world of worlds.slice(0, 8)) {
+      console.log(`[tools]   ${world.name}${world.icon ? ' (con icono)' : ''}`)
     }
     console.log('[tools] OK')
     app.exit(0)

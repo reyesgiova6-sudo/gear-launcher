@@ -74,6 +74,12 @@ const api: GearApi = {
     restore: (id, name) => ipcRenderer.invoke('backups:restore', id, name),
     remove: (id, name) => ipcRenderer.invoke('backups:delete', id, name)
   },
+  worlds: {
+    rename: (id, oldName, newName) => ipcRenderer.invoke('worlds:rename', id, oldName, newName),
+    duplicate: (id, name) => ipcRenderer.invoke('worlds:duplicate', id, name),
+    remove: (id, name) => ipcRenderer.invoke('worlds:delete', id, name),
+    export: (id, name) => ipcRenderer.invoke('worlds:export', id, name)
+  },
   game: {
     launch: (id) => ipcRenderer.invoke('game:launch', id),
     quickJoin: (id, address) => ipcRenderer.invoke('game:quickJoin', id, address),

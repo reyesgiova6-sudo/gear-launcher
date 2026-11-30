@@ -64,7 +64,8 @@ export const createInstanceSchema = z.object({
   emoji: z.string().max(12).optional(),
   color: z.string().max(32).optional(),
   jvmArgs: z.string().max(4_000).optional(),
-  group: z.string().max(40).optional()
+  group: z.string().max(40).optional(),
+  icon: z.string().max(200_000).optional()
 })
 
 export const instancePatchSchema = z
@@ -78,7 +79,8 @@ export const instancePatchSchema = z
     color: z.string().max(32),
     javaPath: z.string().max(400),
     notes: z.string().max(10_000),
-    group: z.string().max(40)
+    group: z.string().max(40),
+    icon: z.string().max(200_000)
   })
   .partial()
 
@@ -125,6 +127,12 @@ export const serverAddressSchema = z
   .min(1)
   .max(255)
   .regex(/^[A-Za-z0-9._-]+(:\d{1,5})?$/, 'dirección de servidor inválida')
+
+export const worldNameSchema = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine((value) => !value.includes('/') && !value.includes('\\'), 'nombre de mundo inválido')
 
 export const modUpdateSchema = z.object({
   fileName: z.string().max(200),

@@ -6,7 +6,9 @@ import {
   CalendarDays,
   Camera,
   Clock3,
+  Copy,
   Cpu,
+  Download,
   FolderOpen,
   Globe,
   HardDrive,
@@ -101,6 +103,8 @@ export function InstanceDetails({
   const [size, setSize] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null)
+  const [renamingWorld, setRenamingWorld] = useState<{ name: string; value: string } | null>(null)
+  const [deletingWorld, setDeletingWorld] = useState<string | null>(null)
   const [analysis, setAnalysis] = useState<CrashAnalysis | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [updates, setUpdates] = useState<ModUpdate[]>([])
@@ -277,6 +281,47 @@ export function InstanceDetails({
     }
   }
 
+  async function renameWorld(name: string, value: string): Promise<void> {
+    try {
+      const renamed = await window.gear.worlds.rename(instance.id, name, value)
+      setRenamingWorld(null)
+      await loadWorlds()
+      toast(`Mundo renombrado a «${renamed}»`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  async function duplicateWorld(name: string): Promise<void> {
+    try {
+      const copy = await window.gear.worlds.duplicate(instance.id, name)
+      await loadWorlds()
+      toast(`Mundo duplicado: «${copy}»`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  async function deleteWorld(name: string): Promise<void> {
+    try {
+      await window.gear.worlds.remove(instance.id, name)
+      setDeletingWorld(null)
+      await loadWorlds()
+      toast('Mundo eliminado', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
+  async function exportWorld(name: string): Promise<void> {
+    try {
+      const path = await window.gear.worlds.export(instance.id, name)
+      if (path) toast('Mundo exportado correctamente', 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
   async function saveNotes(): Promise<void> {
     try {
       setBusy('notes')
@@ -413,9 +458,17 @@ export function InstanceDetails({
               background: `radial-gradient(120% 150% at 100% 0%, ${instance.color}42 0%, transparent 60%), linear-gradient(115deg, rgba(255,255,255,0.055), rgba(255,255,255,0.01))`
             }}
           >
-            <span className="pointer-events-none absolute -right-1 -top-3 select-none text-[92px] leading-none opacity-90 drop-shadow-[0_18px_30px_rgba(0,0,0,0.5)]">
-              {instance.emoji}
-            </span>
+            {instance.icon ? (
+              <img
+                src={instance.icon}
+                alt=""
+                className="pointer-events-none absolute right-4 top-3 h-[76px] w-[76px] rounded-xl object-cover ring-1 ring-white/10"
+              />
+            ) : (
+              <span className="pointer-events-none absolute -right-1 -top-3 select-none text-[92px] leading-none opacity-90 drop-shadow-[0_18px_30px_rgba(0,0,0,0.5)]">
+                {instance.emoji}
+              </span>
+            )}
             <div className="relative max-w-[78%]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="chip border-white/15 bg-white/10 text-white/80">
@@ -640,32 +693,65 @@ export function InstanceDetails({
                       {worlds.map((world) => (
                         <div
                           key={world.path}
-                          className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5 transition hover:border-emerald-400/30 hover:bg-white/[0.05]"
+                          className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5 transition hover:border-emerald-400/30 hover:bg-white/[0.05]"
                         >
-                          <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/30">
-                            {world.icon ? (
-                              <img
-                                src={world.icon}
-                                alt={world.name}
-                                className="h-full w-full object-cover [image-rendering:pixelated]"
-                              />
-                            ) : (
-                              <Globe size={17} className="text-emerald-300/60" />
-                            )}
+                          <div className="flex items-center gap-3">
+                            <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/30">
+                              {world.icon ? (
+                                <img
+                                  src={world.icon}
+                                  alt={world.name}
+                                  className="h-full w-full object-cover [image-rendering:pixelated]"
+                                />
+                              ) : (
+                                <Globe size={17} className="text-emerald-300/60" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[11.5px] font-semibold text-white/80">
+                                {world.name}
+                              </p>
+                              <p className="text-[9.5px] text-white/30">Mundo de Minecraft</p>
+                            </div>
+                            <button
+                              onClick={() => void window.gear.app.openPath(world.path)}
+                              className="rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                              title="Abrir mundo"
+                            >
+                              <FolderOpen size={13} />
+                            </button>
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[11.5px] font-semibold text-white/80">
-                              {world.name}
-                            </p>
-                            <p className="text-[9.5px] text-white/30">Mundo de Minecraft</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/[0.05] pt-1.5">
+                            <button
+                              onClick={() =>
+                                setRenamingWorld({ name: world.name, value: world.name })
+                              }
+                              className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[9.5px] text-white/40 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Pencil size={10} />
+                              Renombrar
+                            </button>
+                            <button
+                              onClick={() => void duplicateWorld(world.name)}
+                              className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[9.5px] text-white/40 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Copy size={10} />
+                              Duplicar
+                            </button>
+                            <button
+                              onClick={() => void exportWorld(world.name)}
+                              className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[9.5px] text-white/40 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Download size={10} />
+                              Exportar
+                            </button>
+                            <button
+                              onClick={() => setDeletingWorld(world.name)}
+                              className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[9.5px] text-rose-300/60 transition hover:bg-rose-500/10 hover:text-rose-300"
+                            >
+                              <Trash2 size={10} />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => void window.gear.app.openPath(world.path)}
-                            className="rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
-                            title="Abrir mundo"
-                          >
-                            <FolderOpen size={13} />
-                          </button>
                         </div>
                       ))}
                     </div>
@@ -1002,6 +1088,71 @@ export function InstanceDetails({
           </div>
         </div>
       </div>
+
+      {renamingWorld && (
+        <Modal
+          open
+          onClose={() => setRenamingWorld(null)}
+          size="md"
+          title="Renombrar mundo"
+          subtitle={renamingWorld.name}
+        >
+          <input
+            className="input"
+            value={renamingWorld.value}
+            onChange={(event) =>
+              setRenamingWorld({ ...renamingWorld, value: event.target.value })
+            }
+            maxLength={80}
+            autoFocus
+          />
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              onClick={() => setRenamingWorld(null)}
+              className="btn btn-ghost px-4 py-2 text-xs"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => void renameWorld(renamingWorld.name, renamingWorld.value)}
+              disabled={!renamingWorld.value.trim()}
+              className="btn btn-primary px-4 py-2 text-xs"
+            >
+              Guardar
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {deletingWorld && (
+        <Modal
+          open
+          onClose={() => setDeletingWorld(null)}
+          size="md"
+          title="Eliminar mundo"
+          subtitle={deletingWorld}
+        >
+          <p className="text-sm leading-relaxed text-white/60">
+            Se borrará la carpeta completa de «{deletingWorld}». Esta acción no se puede deshacer.
+            Si quieres conservarlo, crea antes un backup o expórtalo.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              onClick={() => setDeletingWorld(null)}
+              className="btn btn-ghost px-4 py-2 text-xs"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => void deleteWorld(deletingWorld)}
+              className="btn btn-danger px-4 py-2 text-xs"
+            >
+              <Trash2 size={13} />
+              Eliminar
+            </button>
+          </div>
+        </Modal>
+      )}
     </Modal>
   )
 }

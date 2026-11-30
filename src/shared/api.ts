@@ -138,6 +138,12 @@ export interface GearApi {
     restore(id: string, name: string): Promise<void>
     remove(id: string, name: string): Promise<void>
   }
+  worlds: {
+    rename(id: string, oldName: string, newName: string): Promise<string>
+    duplicate(id: string, name: string): Promise<string>
+    remove(id: string, name: string): Promise<void>
+    export(id: string, name: string): Promise<string | null>
+  }
   game: {
     launch(id: string): Promise<void>
     quickJoin(id: string, address: string): Promise<void>

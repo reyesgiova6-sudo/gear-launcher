@@ -2,6 +2,15 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.9.0 — 2026-11-29
+
+### Añadido
+
+- **Gestión de mundos**: renombrar, duplicar, eliminar y exportar a ZIP desde la pestaña Mundos.
+- **Icono personalizado por instancia**: sube un PNG/JPG y GEAR lo recorta a 64×64; se usa en la
+  tarjeta y en el banner en lugar del emoji.
+- Los iconos personalizados se incluyen al exportar/importar la instancia.
+
 ## 0.8.0 — 2026-11-29
 
 ### Añadido

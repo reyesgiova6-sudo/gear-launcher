@@ -70,11 +70,14 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Grupos de instancias** con filtros.
 - [x] **Cambio rápido de cuenta** desde la barra lateral.
 
-## 0.9.0 — Lote 6
+## 0.9.0 — completado
 
-- [ ] **Gestión de mundos**: renombrar, duplicar, borrar y exportar.
+- [x] **Gestión de mundos**: renombrar, duplicar, eliminar y exportar.
+- [x] **Icono personalizado por instancia**.
+
+## 1.0.0 — Pendiente
+
 - [ ] **Orden de resource packs/shaders** en `options.txt`.
-- [ ] **Icono personalizado por instancia**.
 - [ ] **Cola de descargas** con pausar/cancelar/reintentar.
 - [ ] **Discord Rich Presence** configurable.
 - [ ] **Modo extremo** de RAM.
