@@ -17,3 +17,6 @@ certs/
 
 *gear-git-cred*
 Usersreyes*
+
+tauri/src-tauri/target/
+tauri/node_modules/

@@ -2,6 +2,14 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 1.0.1 — 2026-11-30
+
+### Añadido
+
+- Comando interno `--export-launch-plan=<instancia>` para el PoC de **Rust + Tauri**: prepara el
+  lanzamiento y escribe el plan (Java, argumentos y carpeta) sin abrir la interfaz.
+- Sin cambios visibles para usuarios de la versión Electron.
+
 ## 1.0.0 — 2026-11-29
 
 ### Añadido
