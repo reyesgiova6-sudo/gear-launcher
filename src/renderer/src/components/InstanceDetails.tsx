@@ -21,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   ScrollText,
+  Server,
   Settings2,
   Sparkles,
   Square,
@@ -45,22 +46,31 @@ import {
   type ModIconInfo,
   type ModUpdate,
   type ScreenshotInfo,
+  type ServerStatus,
   type WorldInfo
 } from '../../../shared/types'
 
-type Tab = 'overview' | 'mods' | 'resources' | 'worlds' | 'screenshots' | 'logs'
+type Tab = 'overview' | 'mods' | 'resources' | 'worlds' | 'servers' | 'screenshots' | 'logs'
 
 const SECTIONS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Resumen', icon: LayoutDashboard },
   { id: 'mods', label: 'Mods', icon: Package },
   { id: 'resources', label: 'Recursos', icon: Layers },
   { id: 'worlds', label: 'Mundos', icon: Globe },
+  { id: 'servers', label: 'Servidores', icon: Server },
   { id: 'screenshots', label: 'Capturas', icon: Camera },
   { id: 'logs', label: 'Logs', icon: ScrollText }
 ]
 
 function prettyName(file: string): string {
   return file.replace(/\.(jar|zip)(\.disabled)?$/i, '')
+}
+
+function stripColors(value?: string): string {
+  return (value || '')
+    .replace(/§./g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 export function InstanceDetails({
@@ -81,6 +91,9 @@ export function InstanceDetails({
   })
   const [modIcons, setModIcons] = useState<Record<string, ModIconInfo>>({})
   const [worlds, setWorlds] = useState<WorldInfo[]>([])
+  const [servers, setServers] = useState<ServerStatus[]>([])
+  const [serversLoaded, setServersLoaded] = useState(false)
+  const [loadingServers, setLoadingServers] = useState(false)
   const [screenshots, setScreenshots] = useState<ScreenshotInfo[]>([])
   const [log, setLog] = useState<InstanceLog | null>(null)
   const [backups, setBackups] = useState<BackupInfo[]>([])
@@ -101,6 +114,7 @@ export function InstanceDetails({
     mods: files.mods.length,
     resources: files.resourcepacks.length + files.shaderpacks.length,
     worlds: worlds.length,
+    servers: servers.length,
     screenshots: screenshots.length,
     logs: log ? 1 : 0
   }
@@ -146,6 +160,28 @@ export function InstanceDetails({
     }
   }
 
+  async function loadServers(): Promise<void> {
+    try {
+      setLoadingServers(true)
+      const list = await window.gear.instances.servers(instance.id)
+      setServers(list)
+      setServersLoaded(true)
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setLoadingServers(false)
+    }
+  }
+
+  async function quickJoin(server: ServerStatus): Promise<void> {
+    try {
+      await window.gear.game.quickJoin(instance.id, server.ip)
+      toast(`Entrando a ${server.name || server.ip}…`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    }
+  }
+
   useEffect(() => {
     let active = true
     void loadFiles('mods')
@@ -174,6 +210,7 @@ export function InstanceDetails({
 
   useEffect(() => {
     if (tab === 'logs' && !log) void loadLog()
+    if (tab === 'servers' && !serversLoaded && !loadingServers) void loadServers()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
@@ -710,6 +747,98 @@ export function InstanceDetails({
                   )}
                 </section>
               </div>
+            )}
+
+            {tab === 'servers' && (
+              <section>
+                <SectionHeader
+                  title="Servidores"
+                  description={
+                    loadingServers
+                      ? 'Consultando servidores…'
+                      : `${servers.filter((server) => server.online).length}/${servers.length} en línea`
+                  }
+                  icon={Server}
+                  actions={
+                    <button
+                      onClick={() => void loadServers()}
+                      disabled={loadingServers}
+                      className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                    >
+                      {loadingServers ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <RefreshCw size={12} />
+                      )}
+                      Actualizar
+                    </button>
+                  }
+                />
+                {loadingServers ? (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] py-10 text-[11px] text-white/35">
+                    <Loader2 size={16} className="animate-spin text-[var(--accent)]" />
+                    Consultando ping y jugadores…
+                  </div>
+                ) : servers.length === 0 ? (
+                  <Empty
+                    icon={Server}
+                    text="Añade servidores desde Minecraft; GEAR leerá servers.dat automáticamente."
+                  />
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {servers.map((server) => (
+                      <div
+                        key={server.ip}
+                        className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5"
+                      >
+                        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/30">
+                          {server.icon ? (
+                            <img
+                              src={server.icon}
+                              alt={server.name}
+                              className="h-full w-full object-cover [image-rendering:pixelated]"
+                            />
+                          ) : (
+                            <Server size={17} className="text-white/30" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1.5 truncate text-[11.5px] font-semibold text-white/80">
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 shrink-0 rounded-full',
+                                server.online ? 'bg-emerald-400' : 'bg-rose-400/70'
+                              )}
+                            />
+                            {server.name || server.ip}
+                          </p>
+                          <p className="truncate text-[9.5px] text-white/30">{server.ip}</p>
+                          <p className="truncate text-[10px] text-white/45">
+                            {server.online
+                              ? stripColors(server.motd) || 'Sin descripción'
+                              : server.error || 'Sin conexión'}
+                          </p>
+                          <p className="text-[9px] text-white/25">
+                            {server.online
+                              ? `${server.players?.online ?? 0}/${server.players?.max ?? 0} jugadores · ${
+                                  server.ping ?? 0
+                                } ms${server.version ? ` · ${server.version}` : ''}`
+                              : '—'}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => void quickJoin(server)}
+                          disabled={!server.online}
+                          className="btn btn-primary shrink-0 px-2.5 py-1.5 text-[10px]"
+                        >
+                          <Play size={10} fill="currentColor" />
+                          Entrar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
 
             {tab === 'screenshots' && (

@@ -64,18 +64,18 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Actualizar mods** por SHA-1 contra Modrinth, con dependencias.
 - [x] Preferencia por versiones estables.
 
-## 0.8.0 — Lote 5
+## 0.8.0 — completado
 
-- [ ] **Servidores**: lista con ping, MOTD, jugadores y quick play.
-- [ ] **Grupos de instancias** (etiquetas/carpetas).
-- [ ] **Cambio rápido de cuenta** desde la barra lateral.
-- [ ] **Gestión de mundos**: renombrar, duplicar, borrar y exportar.
-- [ ] **Orden de resource packs/shaders** en `options.txt`.
+- [x] **Servidores** con ping, MOTD, jugadores y quick play.
+- [x] **Grupos de instancias** con filtros.
+- [x] **Cambio rápido de cuenta** desde la barra lateral.
 
 ## 0.9.0 — Lote 6
 
-- [ ] **Cola de descargas** con pausar/cancelar/reintentar.
+- [ ] **Gestión de mundos**: renombrar, duplicar, borrar y exportar.
+- [ ] **Orden de resource packs/shaders** en `options.txt`.
 - [ ] **Icono personalizado por instancia**.
+- [ ] **Cola de descargas** con pausar/cancelar/reintentar.
 - [ ] **Discord Rich Presence** configurable.
 - [ ] **Modo extremo** de RAM.
 - [ ] **Virtualizar listas** y cachear iconos/avatares.

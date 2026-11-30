@@ -30,6 +30,7 @@ export interface CreateInstanceInput {
   emoji?: string
   color?: string
   jvmArgs?: string
+  group?: string
 }
 
 export interface Instance {
@@ -47,6 +48,7 @@ export interface Instance {
   javaPath?: string
   installedVersionId?: string
   notes?: string
+  group?: string
 }
 
 export type AccountType = 'offline' | 'microsoft'
@@ -180,6 +182,21 @@ export interface ModUpdate {
   sha1?: string
   size?: number
   dependencies: { projectId?: string; versionId?: string; name?: string }[]
+}
+
+export interface ServerInfo {
+  name: string
+  ip: string
+  icon?: string
+}
+
+export interface ServerStatus extends ServerInfo {
+  online?: boolean
+  motd?: string
+  players?: { online: number; max: number }
+  version?: string
+  ping?: number
+  error?: string
 }
 
 export interface UpdateInfo {

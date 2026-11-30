@@ -58,6 +58,7 @@ import { createDiagnosticZip } from './core/diagnostics'
 import { isAllowedExternalUrl } from './core/links'
 import { analyzeCrash } from './core/crash'
 import { applyModUpdate, checkModUpdates } from './core/modupdates'
+import { listServers, pingServers } from './core/servers'
 import {
   createInstanceSchema,
   folderSchema,
@@ -72,6 +73,7 @@ import {
   parseInput,
   safeFileNameSchema,
   searchSchema,
+  serverAddressSchema,
   settingsPatchSchema,
   skinUploadSchema,
   storagePathSchema,
@@ -433,6 +435,10 @@ export function registerIpc(): void {
     analyzeCrash(parseInput(idSchema, rawId))
   )
 
+  ipcMain.handle('instances:servers', async (_event, rawId) =>
+    pingServers(await listServers(parseInput(idSchema, rawId)))
+  )
+
   ipcMain.handle('mods:checkUpdates', async (_event, rawId) =>
     checkModUpdates(parseInput(idSchema, rawId))
   )
@@ -502,6 +508,22 @@ export function registerIpc(): void {
     }
   })
   ipcMain.handle('game:stop', () => stopGame())
+
+  ipcMain.handle('game:quickJoin', async (_event, rawId, rawAddress) => {
+    const id = parseInput(idSchema, rawId)
+    const address = parseInput(serverAddressSchema, rawAddress)
+    const taskId = `quick-${Date.now()}`
+    const report = reporter(taskId)
+    try {
+      await launchInstance(id, report, address)
+      done(taskId)
+      const settings = (await getConfig()).settings
+      if (settings.playBehavior === 'minimize') setTimeout(() => windowRef()?.minimize(), 3500)
+    } catch (error) {
+      done(taskId, errorMessage(error))
+      throw error
+    }
+  })
 
   ipcMain.handle('java:detect', async () => {
     const config = await getConfig()

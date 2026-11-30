@@ -58,6 +58,7 @@ const api: GearApi = {
     screenshots: (id) => ipcRenderer.invoke('instances:screenshots', id),
     modIcons: (id) => ipcRenderer.invoke('instances:modIcons', id),
     analyzeCrash: (id) => ipcRenderer.invoke('instances:analyzeCrash', id),
+    servers: (id) => ipcRenderer.invoke('instances:servers', id),
     checkModUpdates: (id) => ipcRenderer.invoke('mods:checkUpdates', id),
     applyModUpdate: (id, update) => ipcRenderer.invoke('mods:applyUpdate', id, update),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
@@ -75,6 +76,7 @@ const api: GearApi = {
   },
   game: {
     launch: (id) => ipcRenderer.invoke('game:launch', id),
+    quickJoin: (id, address) => ipcRenderer.invoke('game:quickJoin', id, address),
     stop: () => ipcRenderer.invoke('game:stop'),
     status: () => ipcRenderer.invoke('game:status')
   },

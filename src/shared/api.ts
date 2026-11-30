@@ -24,6 +24,7 @@ import type {
   MrVersion,
   ProgressEvent,
   ScreenshotInfo,
+  ServerStatus,
   Settings,
   SkinData,
   StorageInfo,
@@ -121,6 +122,7 @@ export interface GearApi {
     screenshots(id: string): Promise<ScreenshotInfo[]>
     modIcons(id: string): Promise<Record<string, ModIconInfo>>
     analyzeCrash(id: string): Promise<CrashAnalysis | null>
+    servers(id: string): Promise<ServerStatus[]>
     checkModUpdates(id: string): Promise<ModUpdate[]>
     applyModUpdate(id: string, update: ModUpdate): Promise<void>
     mods(id: string): Promise<ModFile[]>
@@ -138,6 +140,7 @@ export interface GearApi {
   }
   game: {
     launch(id: string): Promise<void>
+    quickJoin(id: string, address: string): Promise<void>
     stop(): Promise<void>
     status(): Promise<GameStatus>
   }

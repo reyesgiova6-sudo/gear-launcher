@@ -72,6 +72,7 @@ export async function createInstance(input: CreateInstanceInput): Promise<Instan
     emoji: input.emoji || EMOJIS[config.instances.length % EMOJIS.length],
     ramMb: input.ramMb || config.settings.defaultRamMb,
     jvmArgs: input.jvmArgs || '',
+    group: input.group?.trim() || undefined,
     createdAt: Date.now(),
     playtimeMs: 0,
     installedVersionId: loaderVersionId(input.loader, input.mcVersion, input.loaderVersion)
@@ -166,7 +167,8 @@ export async function exportInstance(id: string, dest: string): Promise<string> 
     emoji: instance.emoji,
     ramMb: instance.ramMb,
     jvmArgs: instance.jvmArgs,
-    notes: instance.notes || ''
+    notes: instance.notes || '',
+    group: instance.group || ''
   }
   zip.addFile('gear-instance.json', Buffer.from(JSON.stringify(meta, null, 2), 'utf8'))
   zip.addLocalFolder(instanceDir(id))
@@ -187,6 +189,7 @@ export async function importInstance(zipPath: string): Promise<Instance> {
     emoji?: string
     ramMb?: number
     jvmArgs?: string
+    group?: string
   }
   try {
     meta = JSON.parse(entry.getData().toString('utf8'))
@@ -203,7 +206,8 @@ export async function importInstance(zipPath: string): Promise<Instance> {
     color: meta.color,
     emoji: meta.emoji,
     ramMb: meta.ramMb,
-    jvmArgs: meta.jvmArgs
+    jvmArgs: meta.jvmArgs,
+    group: meta.group
   })
 
   const base = instanceDir(instance.id)

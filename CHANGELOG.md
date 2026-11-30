@@ -2,6 +2,17 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.8.0 — 2026-11-29
+
+### Añadido
+
+- **Servidores**: lee `servers.dat` de cada instancia, muestra icono, MOTD, jugadores, ping y
+  versión, y permite **Entrar** directamente (quick play en 1.20+/26.x, `--server` en versiones
+  anteriores).
+- **Grupos de instancias**: campo de grupo en el formulario y filtros por grupo en la biblioteca.
+- **Cambio rápido de cuenta** desde el avatar de la barra lateral, con avatares y marca de la cuenta
+  activa.
+
 ## 0.7.0 — 2026-11-29
 
 ### Añadido

@@ -63,7 +63,8 @@ export const createInstanceSchema = z.object({
   ramMb: z.number().int().min(512).max(131_072).optional(),
   emoji: z.string().max(12).optional(),
   color: z.string().max(32).optional(),
-  jvmArgs: z.string().max(4_000).optional()
+  jvmArgs: z.string().max(4_000).optional(),
+  group: z.string().max(40).optional()
 })
 
 export const instancePatchSchema = z
@@ -76,7 +77,8 @@ export const instancePatchSchema = z
     emoji: z.string().max(12),
     color: z.string().max(32),
     javaPath: z.string().max(400),
-    notes: z.string().max(10_000)
+    notes: z.string().max(10_000),
+    group: z.string().max(40)
   })
   .partial()
 
@@ -116,6 +118,13 @@ export const localSkinSchema = z.object({
 export const storagePathSchema = z.string().min(2).max(400)
 
 export const instanceContentSchema = z.enum(['mods', 'resourcepacks', 'shaderpacks'])
+
+export const serverAddressSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/^[A-Za-z0-9._-]+(:\d{1,5})?$/, 'dirección de servidor inválida')
 
 export const modUpdateSchema = z.object({
   fileName: z.string().max(200),

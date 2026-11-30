@@ -46,6 +46,7 @@ export function InstancesPage() {
   const [actionsFor, setActionsFor] = useState<Instance | null>(null)
   const [backupsFor, setBackupsFor] = useState<Instance | null>(null)
   const [detailsFor, setDetailsFor] = useState<Instance | null>(null)
+  const [groupFilter, setGroupFilter] = useState('')
   const [importing, setImporting] = useState(false)
   const handledFocus = useRef<string | undefined>(undefined)
 
@@ -100,6 +101,17 @@ export function InstancesPage() {
     }
   }, [focusInstanceId, instances])
 
+  const groups = Array.from(
+    new Set(
+      instances
+        .map((instance) => instance.group?.trim())
+        .filter((value): value is string => Boolean(value))
+    )
+  )
+  const visibleInstances = groupFilter
+    ? instances.filter((instance) => (instance.group || '') === groupFilter)
+    : instances
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-end justify-between">
@@ -131,6 +143,36 @@ export function InstancesPage() {
         </div>
       </div>
 
+      {groups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setGroupFilter('')}
+            className={cn(
+              'rounded-lg px-3 py-1.5 text-[10.5px] font-semibold transition',
+              !groupFilter
+                ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                : 'text-white/35 hover:bg-white/5 hover:text-white/70'
+            )}
+          >
+            Todas
+          </button>
+          {groups.map((group) => (
+            <button
+              key={group}
+              onClick={() => setGroupFilter(group)}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-[10.5px] font-semibold transition',
+                groupFilter === group
+                  ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                  : 'text-white/35 hover:bg-white/5 hover:text-white/70'
+              )}
+            >
+              {group}
+            </button>
+          ))}
+        </div>
+      )}
+
       {instances.length === 0 ? (
         <div className="glass flex flex-col items-center justify-center py-20 text-center">
           <div className="mb-4 grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/[0.04]">
@@ -148,7 +190,7 @@ export function InstancesPage() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {instances.map((instance) => {
+          {visibleInstances.map((instance) => {
             const isRunning =
               game.instanceId === instance.id &&
               (game.state === 'running' || game.state === 'launching' || game.state === 'preparing')
@@ -187,6 +229,11 @@ export function InstancesPage() {
                   <p className="mt-0.5 text-[10.5px] text-white/35">
                     {formatPlaytime(instance.playtimeMs)} · {timeAgo(instance.lastPlayedAt)}
                   </p>
+                  {instance.group && (
+                    <span className="mt-1.5 inline-block rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-medium text-white/40">
+                      {instance.group}
+                    </span>
+                  )}
 
                   <div className="mt-3 flex items-center gap-1.5">
                     <button
@@ -424,6 +471,7 @@ function InstanceFormModal({
   const [loaderLoading, setLoaderLoading] = useState(false)
   const [ram, setRam] = useState(instance?.ramMb || config?.settings.defaultRamMb || 4096)
   const [jvmArgs, setJvmArgs] = useState(instance?.jvmArgs || '')
+  const [group, setGroup] = useState(instance?.group || '')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -471,7 +519,8 @@ function InstanceFormModal({
           emoji,
           color,
           ramMb: ram,
-          jvmArgs
+          jvmArgs,
+          group: group.trim() || undefined
         })
         await onSaved(instance)
         return
@@ -492,7 +541,8 @@ function InstanceFormModal({
         ramMb: ram,
         emoji,
         color,
-        jvmArgs
+        jvmArgs,
+        group: group.trim() || undefined
       })
       await onSaved(created)
     } catch (error) {
@@ -523,6 +573,17 @@ function InstanceFormModal({
             onChange={(event) => setName(event.target.value)}
             placeholder={`Mi mundo ${mcVersion}`}
             autoFocus
+          />
+        </div>
+
+        <div>
+          <label className="label">Grupo (opcional)</label>
+          <input
+            className="input"
+            value={group}
+            onChange={(event) => setGroup(event.target.value)}
+            maxLength={40}
+            placeholder="Favoritos, Modded, 1.20…"
           />
         </div>
 

@@ -236,7 +236,11 @@ export async function prepareInstance(
   return { resolved, instance, account, settings }
 }
 
-export async function launchInstance(instanceId: string, reporter: Reporter): Promise<void> {
+export async function launchInstance(
+  instanceId: string,
+  reporter: Reporter,
+  quickJoin?: string
+): Promise<void> {
   if (gameProcess) throw new Error('Ya hay una partida en ejecución')
 
   setStatus({ state: 'preparing', instanceId })
@@ -245,6 +249,17 @@ export async function launchInstance(instanceId: string, reporter: Reporter): Pr
     const instancePath = await ensureInstanceDirs(instance.id)
     const javaPath = await resolveJavaFor(instance, settings, resolved.javaMajor)
     const args = buildLaunchArgs({ instance, account, settings, resolved, javaPath, instancePath })
+
+    if (quickJoin) {
+      const [host, portText] = quickJoin.split(':')
+      const port = Number(portText) || 25565
+      const minor = Number(instance.mcVersion.split('.')[1] || 0)
+      if (minor >= 20 || instance.mcVersion.startsWith('26.')) {
+        args.push('--quickPlayMultiplayer', `${host}:${port}`)
+      } else {
+        args.push('--server', host, '--port', String(port))
+      }
+    }
 
     await fs.mkdir(LOGS, { recursive: true })
     const logPath = join(LOGS, 'game-latest.log')
