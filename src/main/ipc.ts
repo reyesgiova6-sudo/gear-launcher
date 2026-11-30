@@ -61,7 +61,7 @@ import { logBus } from './core/logbus'
 import { createDiagnosticZip } from './core/diagnostics'
 import { isAllowedExternalUrl } from './core/links'
 import { analyzeCrash } from './core/crash'
-import { applyContentUpdate, checkContentUpdates } from './core/modupdates'
+import { applyContentUpdate, checkContentUpdates, identifyInstalled } from './core/modupdates'
 import { listServers, pingServers } from './core/servers'
 import {
   createInstanceSchema,
@@ -469,6 +469,10 @@ export function registerIpc(): void {
       parseInput(instanceContentSchema, rawType),
       parseInput(modUpdateSchema, rawUpdate)
     )
+  )
+
+  ipcMain.handle('content:installed', async (_event, rawId, rawType) =>
+    identifyInstalled(parseInput(idSchema, rawId), parseInput(instanceContentSchema, rawType))
   )
 
   ipcMain.handle('instances:export', async (_event, rawId) => {

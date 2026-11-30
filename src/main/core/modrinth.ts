@@ -4,11 +4,13 @@ import { basename, join, normalize, sep } from 'node:path'
 import { instanceDir, paths } from './paths'
 import { downloadFile, httpJson, mapPool } from './download'
 import { createInstance, deleteInstance, ensureInstanceDirs, getInstance, listWorlds } from './instances'
+import { identifyInstalled } from './modupdates'
 import { log } from './logbus'
 import type {
   ContentType,
   InstallResult,
   Instance,
+  InstalledContent,
   LoaderType,
   MrProject,
   MrProjectDetail,
@@ -98,12 +100,30 @@ export async function installContent(params: {
   const folder = targetFolder(type, gameDir, worldName)
   await fs.mkdir(folder, { recursive: true })
 
+  const existingType =
+    type === 'mod'
+      ? 'mods'
+      : type === 'resourcepack'
+        ? 'resourcepacks'
+        : type === 'shader'
+          ? 'shaderpacks'
+          : null
+  const existing = existingType
+    ? await identifyInstalled(instanceId, existingType).catch(() => [])
+    : []
+  const existingMap = new Map(existing.map((item) => [item.projectId, item]))
+
   if (type !== 'mod') {
+    const current = existingMap.get(version.project_id)
+    if (current?.versionId === version.id) return []
     const file = version.files.find((f) => f.primary) || version.files[0]
     if (!file) throw new Error('La versión no tiene archivos descargables')
     const dest = join(folder, basename(file.filename))
     onProgress?.(0, 1, file.filename)
     await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size })
+    if (current && current.fileName !== basename(file.filename)) {
+      await fs.rm(join(folder, current.fileName), { force: true })
+    }
     onProgress?.(1, 1, file.filename)
     log.info(`Instalado ${file.filename} en ${folder}`)
     return [file.filename]
@@ -115,6 +135,7 @@ export async function installContent(params: {
     version,
     folder,
     visited,
+    existing: existingMap,
     depth: 0,
     onProgress
   })
@@ -127,12 +148,16 @@ async function installModTree(options: {
   version: MrVersion
   folder: string
   visited: Set<string>
+  existing: Map<string, InstalledContent>
   depth: number
   onProgress?: (current: number, total: number, label: string) => void
 }): Promise<string[]> {
-  const { instance, version, folder, visited, depth, onProgress } = options
+  const { instance, version, folder, visited, existing, depth, onProgress } = options
   if (visited.has(version.project_id)) return []
   visited.add(version.project_id)
+
+  const current = existing.get(version.project_id)
+  if (current?.versionId === version.id) return []
 
   const result: string[] = []
   const file = version.files.find((f) => f.primary) || version.files[0]
@@ -140,6 +165,9 @@ async function installModTree(options: {
     const dest = join(folder, basename(file.filename))
     onProgress?.(0, 1, file.filename)
     await downloadFile(file.url, dest, { sha1: file.hashes.sha1, size: file.size })
+    if (current && current.fileName !== basename(file.filename)) {
+      await fs.rm(join(folder, current.fileName), { force: true })
+    }
     result.push(file.filename)
   }
 

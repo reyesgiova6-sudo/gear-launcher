@@ -11,6 +11,7 @@ import type {
   InstanceContentType,
   InstanceFile,
   InstanceLog,
+  InstalledContent,
   ModIconInfo,
   ModUpdate,
   JavaInfo,
@@ -127,6 +128,7 @@ export interface GearApi {
     applyModUpdate(id: string, update: ModUpdate): Promise<void>
     checkUpdates(id: string, type: InstanceContentType): Promise<ModUpdate[]>
     applyUpdate(id: string, type: InstanceContentType, update: ModUpdate): Promise<void>
+    installed(id: string, type: InstanceContentType): Promise<InstalledContent[]>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>

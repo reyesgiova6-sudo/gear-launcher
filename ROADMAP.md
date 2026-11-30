@@ -80,6 +80,11 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Actualizaciones de texturas y shaders** por SHA-1.
 - [x] **Subpestañas Texturas / Shaders** dentro de Recursos.
 
+## 0.9.2 — completado
+
+- [x] **Tienda sin duplicados**: detecta instalado, muestra Instalado/Actualizar y reemplaza el archivo.
+- [x] **Dependencias** comprobadas para no duplicarlas.
+
 ## 1.0.0 — Pendiente
 
 - [ ] **Orden de resource packs/shaders** en `options.txt`.

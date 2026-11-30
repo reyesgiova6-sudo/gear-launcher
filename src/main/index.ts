@@ -16,7 +16,7 @@ import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
 import { analyzeCrash } from './core/crash'
-import { checkContentUpdates } from './core/modupdates'
+import { checkContentUpdates, identifyInstalled } from './core/modupdates'
 import { listServers, pingServers } from './core/servers'
 import { createOfflineAccount } from './core/auth'
 import { loadSkin, resetSkin, uploadSkin } from './core/skins'
@@ -330,6 +330,8 @@ async function runInstanceToolsTest(instanceId?: string): Promise<void> {
     }
 
     for (const type of ['mods', 'resourcepacks', 'shaderpacks'] as const) {
+      const installed = await identifyInstalled(instance.id, type)
+      console.log(`[tools] instalados ${type}: ${installed.length}`)
       const updates = await checkContentUpdates(instance.id, type)
       console.log(`[tools] actualizaciones de ${type}: ${updates.length}`)
       for (const update of updates.slice(0, 5)) {

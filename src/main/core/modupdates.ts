@@ -4,7 +4,7 @@ import { downloadFile, exists } from './download'
 import { fileSha1, listInstanceFiles } from './instances'
 import { instanceDir } from './paths'
 import { getConfig } from './store'
-import type { InstanceContentType, ModUpdate } from '../../shared/types'
+import type { InstanceContentType, InstalledContent, ModUpdate } from '../../shared/types'
 
 const API = 'https://api.modrinth.com/v2'
 const HEADERS = { 'User-Agent': 'GearLauncher/0.7' }
@@ -35,6 +35,53 @@ async function getJson<T>(url: string): Promise<T | null> {
     return (await response.json()) as T
   } catch {
     return null
+  }
+}
+
+/** Identifica qué proyectos de Modrinth hay instalados, con su archivo y versión. */
+export async function identifyInstalled(
+  instanceId: string,
+  type: InstanceContentType
+): Promise<InstalledContent[]> {
+  const files = (await listInstanceFiles(instanceId, type)).filter((file) =>
+    /\.(jar|zip)(\.disabled)?$/i.test(file.name)
+  )
+  if (files.length === 0) return []
+
+  const hashes: string[] = []
+  const byHash = new Map<string, string>()
+  for (const file of files) {
+    try {
+      const hash = await fileSha1(join(instanceDir(instanceId), type, file.name))
+      hashes.push(hash)
+      byHash.set(hash, file.name)
+    } catch {
+      /* archivo bloqueado */
+    }
+  }
+  if (hashes.length === 0) return []
+
+  try {
+    const response = await fetch(`${API}/version_files`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hashes, algorithm: 'sha1' })
+    })
+    if (!response.ok) return []
+    const versions = (await response.json()) as Record<string, ModrinthVersion>
+    const installed: InstalledContent[] = []
+    for (const [hash, version] of Object.entries(versions)) {
+      if (!version?.project_id) continue
+      installed.push({
+        fileName: byHash.get(hash) || '',
+        projectId: version.project_id,
+        versionId: version.id,
+        versionNumber: version.version_number || version.name
+      })
+    }
+    return installed.filter((item) => item.fileName)
+  } catch {
+    return []
   }
 }
 

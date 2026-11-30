@@ -2,6 +2,18 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.9.2 — 2026-11-29
+
+### Corregido
+
+- **La tienda ya no duplica contenido**: antes de instalar identifica los proyectos de Modrinth que
+  ya están en la instancia (por SHA-1).
+- Si el proyecto ya está en la **misma versión**, el botón muestra **Instalado** y no descarga nada.
+- Si hay otra versión seleccionada, muestra **Actualizar** y elimina el archivo anterior al instalar
+  la nueva.
+- Las **dependencias requeridas** también se comprueban: se descargan si faltan y no se duplican.
+- El aviso de instalación indica si se instaló o actualizó y cuántas dependencias se añadieron.
+
 ## 0.9.1 — 2026-11-29
 
 ### Añadido

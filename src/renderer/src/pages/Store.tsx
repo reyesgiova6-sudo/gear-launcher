@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   Download,
   ExternalLink,
@@ -19,6 +20,7 @@ import {
   CONTENT_LABEL,
   type ContentType,
   type Instance,
+  type InstalledContent,
   type MrProject,
   type MrProjectDetail,
   type MrVersion,
@@ -301,6 +303,29 @@ function ProjectDetailModal({
   const [worlds, setWorlds] = useState<WorldInfo[]>([])
   const [world, setWorld] = useState('')
   const [installing, setInstalling] = useState(false)
+  const [installed, setInstalled] = useState<InstalledContent[]>([])
+
+  const installedType =
+    type === 'mod' ? 'mods' : type === 'resourcepack' ? 'resourcepacks' : type === 'shader' ? 'shaderpacks' : null
+
+  useEffect(() => {
+    if (!target || !installedType) {
+      setInstalled([])
+      return
+    }
+    let active = true
+    window.gear.instances
+      .installed(target.id, installedType)
+      .then((list) => {
+        if (active) setInstalled(list)
+      })
+      .catch(() => {
+        if (active) setInstalled([])
+      })
+    return () => {
+      active = false
+    }
+  }, [target?.id, installedType])
 
   useEffect(() => {
     let active = true
@@ -346,6 +371,8 @@ function ProjectDetailModal({
   }, [project.slug, project.project_id, target?.id, target?.mcVersion, target?.loader.type, type, toast])
 
   const selectedVersion = versions.find((version) => version.id === versionId)
+  const current = installed.find((item) => item.projectId === project.project_id)
+  const installedSelected = Boolean(current && current.versionId === versionId)
   const vanillaMod = type === 'mod' && target?.loader.type === 'vanilla'
 
   async function install(): Promise<void> {
@@ -377,10 +404,17 @@ function ProjectDetailModal({
         type,
         worldName: type === 'datapack' ? world : undefined
       })
+      if (installedType) {
+        setInstalled(await window.gear.instances.installed(target.id, installedType).catch(() => []))
+      }
+      if (files.length === 0) {
+        toast(`Ya estaba instalado en ${target.name}`, 'info')
+        return
+      }
       toast(
         files.length > 1
-          ? `${files[0]} instalado (+${files.length - 1} dependencias) en ${target.name}`
-          : `${files[0]} instalado en ${target.name}`,
+          ? `${files[0]} ${current ? 'actualizado' : 'instalado'} (+${files.length - 1} dependencias) en ${target.name}`
+          : `${files[0]} ${current ? 'actualizado' : 'instalado'} en ${target.name}`,
         'success'
       )
     } catch (error) {
@@ -509,6 +543,13 @@ function ProjectDetailModal({
                   {selectedVersion.loaders.slice(0, 2).join(', ')}
                 </p>
               )}
+              {current && (
+                <p className="mt-1 flex items-center gap-1.5 text-[10px] text-emerald-300/80">
+                  <Check size={11} />
+                  Instalado: {current.versionNumber}
+                  {installedSelected ? ' (esta versión)' : ''}
+                </p>
+              )}
             </div>
 
             {vanillaMod && (
@@ -521,17 +562,25 @@ function ProjectDetailModal({
 
             <button
               onClick={() => void install()}
-              disabled={installing || versions.length === 0 || !target || vanillaMod}
+              disabled={installing || versions.length === 0 || !target || vanillaMod || installedSelected}
               className="btn btn-primary w-full py-2.5 text-xs"
             >
-              {installing ? (
+              {installedSelected ? (
+                <Check size={14} />
+              ) : installing ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : type === 'modpack' ? (
                 <Package size={14} />
               ) : (
                 <Download size={14} />
               )}
-              {type === 'modpack' ? 'Instalar como instancia' : 'Instalar'}
+              {installedSelected
+                ? 'Instalado'
+                : type === 'modpack'
+                  ? 'Instalar como instancia'
+                  : current
+                    ? 'Actualizar'
+                    : 'Instalar'}
             </button>
 
             {type === 'modpack' && (

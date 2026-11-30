@@ -201,6 +201,13 @@ export interface ServerStatus extends ServerInfo {
   error?: string
 }
 
+export interface InstalledContent {
+  fileName: string
+  projectId: string
+  versionId: string
+  versionNumber: string
+}
+
 export interface UpdateInfo {
   version: string
   notes: string

@@ -1,12 +1,13 @@
-## GEAR 0.9.1
+## GEAR 0.9.2
 
-### Recursos con actualizaciones
+### Tienda sin duplicados
 
-- **Recursos** ahora tiene dos subpestañas: **Texturas** y **Shaders**.
-- Cada una muestra su contador y un panel de **actualizaciones** propio.
-- Detección por **SHA-1** contra Modrinth, como los mods.
-- **Actualizar** uno o **Actualizar todo**; se descarga la versión nueva y se elimina la anterior.
-- En tu instancia de prueba detectó **3 texturas y 7 shaders** con versión nueva.
+- Al abrir un proyecto, GEAR detecta si ya está instalado en la instancia (por SHA-1 en Modrinth).
+- **Instalado**: misma versión, botón desactivado y no descarga nada.
+- **Actualizar**: hay otra versión seleccionada; descarga la nueva y elimina el archivo anterior.
+- **Instalar**: no estaba instalado.
+- Las **dependencias requeridas** se descargan si faltan y tampoco se duplican.
+- El aviso final indica si se instaló o actualizó y cuántas dependencias se añadieron.
 
 ### Recordatorio
 
