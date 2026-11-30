@@ -75,6 +75,11 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Gestión de mundos**: renombrar, duplicar, eliminar y exportar.
 - [x] **Icono personalizado por instancia**.
 
+## 0.9.1 — completado
+
+- [x] **Actualizaciones de texturas y shaders** por SHA-1.
+- [x] **Subpestañas Texturas / Shaders** dentro de Recursos.
+
 ## 1.0.0 — Pendiente
 
 - [ ] **Orden de resource packs/shaders** en `options.txt`.

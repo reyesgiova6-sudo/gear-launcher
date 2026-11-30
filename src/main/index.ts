@@ -16,7 +16,7 @@ import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
 import { analyzeCrash } from './core/crash'
-import { checkModUpdates } from './core/modupdates'
+import { checkContentUpdates } from './core/modupdates'
 import { listServers, pingServers } from './core/servers'
 import { createOfflineAccount } from './core/auth'
 import { loadSkin, resetSkin, uploadSkin } from './core/skins'
@@ -329,10 +329,12 @@ async function runInstanceToolsTest(instanceId?: string): Promise<void> {
       console.log('[tools] sin crash-reports/logs')
     }
 
-    const updates = await checkModUpdates(instance.id)
-    console.log(`[tools] actualizaciones de mods: ${updates.length}`)
-    for (const update of updates.slice(0, 8)) {
-      console.log(`[tools]   ${update.title}: ${update.currentVersion} -> ${update.latestVersion}`)
+    for (const type of ['mods', 'resourcepacks', 'shaderpacks'] as const) {
+      const updates = await checkContentUpdates(instance.id, type)
+      console.log(`[tools] actualizaciones de ${type}: ${updates.length}`)
+      for (const update of updates.slice(0, 5)) {
+        console.log(`[tools]   ${update.title}: ${update.currentVersion} -> ${update.latestVersion}`)
+      }
     }
 
     const servers = await pingServers(await listServers(instance.id))

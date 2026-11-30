@@ -1,19 +1,12 @@
-## GEAR 0.9.0
+## GEAR 0.9.1
 
-### Mundos
+### Recursos con actualizaciones
 
-En **Instancia → Mundos**:
-
-- **Renombrar** (con nombre único si ya existe).
-- **Duplicar** el mundo completo.
-- **Exportar** a ZIP con diálogo de guardado.
-- **Eliminar** con confirmación.
-
-### Icono de instancia
-
-- En el formulario de instancia puedes **subir una imagen** (PNG/JPG).
-- GEAR la recorta a 64×64 y la muestra en la tarjeta y en el banner.
-- Se mantiene el emoji como alternativa y se incluye al exportar/importar.
+- **Recursos** ahora tiene dos subpestañas: **Texturas** y **Shaders**.
+- Cada una muestra su contador y un panel de **actualizaciones** propio.
+- Detección por **SHA-1** contra Modrinth, como los mods.
+- **Actualizar** uno o **Actualizar todo**; se descarga la versión nueva y se elimina la anterior.
+- En tu instancia de prueba detectó **3 texturas y 7 shaders** con versión nueva.
 
 ### Recordatorio
 

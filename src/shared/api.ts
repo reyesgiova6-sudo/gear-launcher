@@ -125,6 +125,8 @@ export interface GearApi {
     servers(id: string): Promise<ServerStatus[]>
     checkModUpdates(id: string): Promise<ModUpdate[]>
     applyModUpdate(id: string, update: ModUpdate): Promise<void>
+    checkUpdates(id: string, type: InstanceContentType): Promise<ModUpdate[]>
+    applyUpdate(id: string, type: InstanceContentType, update: ModUpdate): Promise<void>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>

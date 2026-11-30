@@ -4,7 +4,7 @@ import { downloadFile, exists } from './download'
 import { fileSha1, listInstanceFiles } from './instances'
 import { instanceDir } from './paths'
 import { getConfig } from './store'
-import type { ModUpdate } from '../../shared/types'
+import type { InstanceContentType, ModUpdate } from '../../shared/types'
 
 const API = 'https://api.modrinth.com/v2'
 const HEADERS = { 'User-Agent': 'GearLauncher/0.7' }
@@ -38,14 +38,17 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-/** Detecta actualizaciones de los mods instalados comparando su SHA-1 con Modrinth. */
-export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> {
+/** Detecta actualizaciones de mods, texturas o shaders comparando su SHA-1 con Modrinth. */
+export async function checkContentUpdates(
+  instanceId: string,
+  type: InstanceContentType
+): Promise<ModUpdate[]> {
   const config = await getConfig()
   const instance = config.instances.find((item) => item.id === instanceId)
   if (!instance) return []
 
-  const files = (await listInstanceFiles(instanceId, 'mods')).filter((file) =>
-    /\.jar(\.disabled)?$/i.test(file.name)
+  const files = (await listInstanceFiles(instanceId, type)).filter((file) =>
+    /\.(jar|zip)(\.disabled)?$/i.test(file.name)
   )
   if (files.length === 0) return []
 
@@ -53,7 +56,7 @@ export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> 
   const byHash = new Map<string, string>()
   for (const file of files) {
     try {
-      const hash = await fileSha1(join(instanceDir(instanceId), 'mods', file.name))
+      const hash = await fileSha1(join(instanceDir(instanceId), type, file.name))
       hashes.push(hash)
       byHash.set(hash, file.name)
     } catch {
@@ -81,13 +84,18 @@ export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> 
   for (const [hash, current] of Object.entries(versions)) {
     if (!current?.project_id) continue
     const params = new URLSearchParams()
-    params.set('game_versions', JSON.stringify([instance.mcVersion]))
-    if (loader) params.set('loaders', JSON.stringify([loader]))
+    // Los mods dependen de la versión de Minecraft y del loader. Texturas y shaders suelen ser
+    // independientes de la versión, así que se busca la última versión del proyecto sin filtrar.
+    if (type === 'mods') {
+      params.set('game_versions', JSON.stringify([instance.mcVersion]))
+      if (loader) params.set('loaders', JSON.stringify([loader]))
+    }
+    const query = params.toString()
     const candidates = await getJson<ModrinthVersion[]>(
-      `${API}/project/${current.project_id}/version?${params.toString()}`
+      `${API}/project/${current.project_id}/version${query ? `?${query}` : ''}`
     )
     if (!candidates?.length) continue
-    // Prefiere una versión estable; si el mod solo tiene beta/alpha (habitual en versiones nuevas), usa la última.
+    // Prefiere una versión estable; si solo hay beta/alpha (habitual en versiones nuevas), usa la última.
     const latest =
       candidates.find((candidate) => candidate.version_type === 'release') || candidates[0]
     if (latest.id === current.id) continue
@@ -109,41 +117,59 @@ export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> 
       downloadName: primary.filename,
       sha1: primary.hashes?.sha1,
       size: primary.size,
-      dependencies: (latest.dependencies || [])
-        .filter((dependency) => dependency.dependency_type === 'required')
-        .map((dependency) => ({
-          projectId: dependency.project_id,
-          versionId: dependency.version_id
-        }))
+      dependencies:
+        type === 'mods'
+          ? (latest.dependencies || [])
+              .filter((dependency) => dependency.dependency_type === 'required')
+              .map((dependency) => ({
+                projectId: dependency.project_id,
+                versionId: dependency.version_id
+              }))
+          : []
     })
   }
 
   return updates
 }
 
-/** Descarga la versión nueva, sus dependencias requeridas y elimina el archivo anterior. */
-export async function applyModUpdate(instanceId: string, update: ModUpdate): Promise<void> {
-  const modsDir = join(instanceDir(instanceId), 'mods')
-  await fs.mkdir(modsDir, { recursive: true })
+/** Compatibilidad: solo mods. */
+export async function checkModUpdates(instanceId: string): Promise<ModUpdate[]> {
+  return checkContentUpdates(instanceId, 'mods')
+}
 
-  await downloadFile(update.downloadUrl, join(modsDir, update.downloadName), {
+/** Descarga la versión nueva, sus dependencias requeridas y elimina el archivo anterior. */
+export async function applyContentUpdate(
+  instanceId: string,
+  type: InstanceContentType,
+  update: ModUpdate
+): Promise<void> {
+  const targetDir = join(instanceDir(instanceId), type)
+  await fs.mkdir(targetDir, { recursive: true })
+
+  await downloadFile(update.downloadUrl, join(targetDir, update.downloadName), {
     sha1: update.sha1,
     size: update.size
   })
   if (update.fileName && update.fileName !== update.downloadName) {
-    await fs.rm(join(modsDir, update.fileName), { force: true })
+    await fs.rm(join(targetDir, update.fileName), { force: true })
   }
 
+  if (type !== 'mods') return
   for (const dependency of update.dependencies) {
     if (!dependency.versionId) continue
     const version = await getJson<ModrinthVersion>(`${API}/version/${dependency.versionId}`)
     if (!version) continue
     const primary = version.files.find((file) => file.primary) || version.files[0]
     if (!primary) continue
-    if (await exists(join(modsDir, primary.filename))) continue
-    await downloadFile(primary.url, join(modsDir, primary.filename), {
+    if (await exists(join(targetDir, primary.filename))) continue
+    await downloadFile(primary.url, join(targetDir, primary.filename), {
       sha1: primary.hashes?.sha1,
       size: primary.size
     })
   }
+}
+
+/** Compatibilidad: solo mods. */
+export async function applyModUpdate(instanceId: string, update: ModUpdate): Promise<void> {
+  return applyContentUpdate(instanceId, 'mods', update)
 }

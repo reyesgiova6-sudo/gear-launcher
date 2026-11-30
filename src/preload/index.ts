@@ -61,6 +61,9 @@ const api: GearApi = {
     servers: (id) => ipcRenderer.invoke('instances:servers', id),
     checkModUpdates: (id) => ipcRenderer.invoke('mods:checkUpdates', id),
     applyModUpdate: (id, update) => ipcRenderer.invoke('mods:applyUpdate', id, update),
+    checkUpdates: (id, type) => ipcRenderer.invoke('content:checkUpdates', id, type),
+    applyUpdate: (id, type, update) =>
+      ipcRenderer.invoke('content:applyUpdate', id, type, update),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
     toggleMod: (id, fileName) => ipcRenderer.invoke('instances:toggleMod', id, fileName),
     removeMod: (id, fileName) => ipcRenderer.invoke('instances:removeMod', id, fileName),

@@ -2,6 +2,15 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.9.1 — 2026-11-29
+
+### Añadido
+
+- **Actualizaciones de resource packs y shaders** por SHA-1 contra Modrinth, igual que los mods.
+- **Recursos separado en subpestañas**: Texturas y Shaders, cada una con su lista, contador y panel
+  de actualizaciones.
+- Actualizar uno o todos; los shaders y texturas no descargan dependencias.
+
 ## 0.9.0 — 2026-11-29
 
 ### Añadido

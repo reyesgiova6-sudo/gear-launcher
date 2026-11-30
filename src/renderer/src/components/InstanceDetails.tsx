@@ -107,9 +107,14 @@ export function InstanceDetails({
   const [deletingWorld, setDeletingWorld] = useState<string | null>(null)
   const [analysis, setAnalysis] = useState<CrashAnalysis | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
-  const [updates, setUpdates] = useState<ModUpdate[]>([])
-  const [checkingUpdates, setCheckingUpdates] = useState(false)
+  const [updates, setUpdates] = useState<Record<InstanceContentType, ModUpdate[]>>({
+    mods: [],
+    resourcepacks: [],
+    shaderpacks: []
+  })
+  const [checkingUpdates, setCheckingUpdates] = useState<InstanceContentType | null>(null)
   const [updatingMod, setUpdatingMod] = useState<string | null>(null)
+  const [resourceTab, setResourceTab] = useState<'resourcepacks' | 'shaderpacks'>('resourcepacks')
 
   const running = game.instanceId === instance.id && game.state !== 'idle' && game.state !== 'exited'
 
@@ -347,28 +352,38 @@ export function InstanceDetails({
     }
   }
 
-  async function checkUpdates(): Promise<void> {
+  async function checkUpdates(type: InstanceContentType): Promise<void> {
     try {
-      setCheckingUpdates(true)
-      const list = await window.gear.instances.checkModUpdates(instance.id)
-      setUpdates(list)
+      setCheckingUpdates(type)
+      const list = await window.gear.instances.checkUpdates(instance.id, type)
+      setUpdates((current) => ({ ...current, [type]: list }))
+      const label =
+        type === 'mods' ? 'mods' : type === 'resourcepacks' ? 'texturas' : 'shaders'
       toast(
-        list.length > 0 ? `${list.length} actualización(es) disponible(s)` : 'Todos los mods están actualizados',
+        list.length > 0
+          ? `${list.length} actualización(es) de ${label}`
+          : `Todo actualizado en ${label}`,
         list.length > 0 ? 'success' : 'info'
       )
     } catch (error) {
       toast(errorText(error), 'error')
     } finally {
-      setCheckingUpdates(false)
+      setCheckingUpdates(null)
     }
   }
 
-  async function applyUpdate(update: ModUpdate): Promise<void> {
+  async function applyUpdate(type: InstanceContentType, update: ModUpdate): Promise<void> {
     try {
       setUpdatingMod(update.fileName)
-      await window.gear.instances.applyModUpdate(instance.id, update)
-      await loadFiles('mods')
-      setUpdates((current) => current.filter((item) => item.fileName !== update.fileName))
+      await window.gear.instances.applyUpdate(instance.id, type, update)
+      await loadFiles(type)
+      setUpdates((current) => ({
+        ...current,
+        [type]: current[type].filter((item) => item.fileName !== update.fileName)
+      }))
+      if (type === 'mods') {
+        await window.gear.instances.modIcons(instance.id).then(setModIcons).catch(() => undefined)
+      }
       toast(`«${update.title}» actualizado a ${update.latestVersion}`, 'success')
     } catch (error) {
       toast(errorText(error), 'error')
@@ -377,10 +392,9 @@ export function InstanceDetails({
     }
   }
 
-  async function applyAllUpdates(): Promise<void> {
-    const queue = [...updates]
-    for (const update of queue) await applyUpdate(update)
-    await window.gear.instances.modIcons(instance.id).then(setModIcons).catch(() => undefined)
+  async function applyAllUpdates(type: InstanceContentType): Promise<void> {
+    const queue = [...updates[type]]
+    for (const update of queue) await applyUpdate(type, update)
   }
 
   function openStore(type: ContentType): void {
@@ -604,12 +618,13 @@ export function InstanceDetails({
             {tab === 'mods' && (
               <div className="flex flex-col gap-4">
                 <UpdatesPanel
-                  updates={updates}
-                  checking={checkingUpdates}
+                  label="mods"
+                  updates={updates.mods}
+                  checking={checkingUpdates === 'mods'}
                   updating={updatingMod}
-                  onCheck={() => void checkUpdates()}
-                  onApply={(update) => void applyUpdate(update)}
-                  onApplyAll={() => void applyAllUpdates()}
+                  onCheck={() => void checkUpdates('mods')}
+                  onApply={(update) => void applyUpdate('mods', update)}
+                  onApplyAll={() => void applyAllUpdates('mods')}
                 />
                 <FileList
                   title="Mods instalados"
@@ -628,32 +643,66 @@ export function InstanceDetails({
             )}
 
             {tab === 'resources' && (
-              <div className="flex flex-col gap-5">
-                <FileList
-                  title="Resource packs"
-                  description="Texturas y paquetes de recursos."
-                  files={files.resourcepacks}
-                  type="resourcepacks"
-                  icons={modIcons}
-                  busy={busy}
-                  onToggle={(file) => void toggleFile('resourcepacks', file)}
-                  onRemove={(file) => void removeFile('resourcepacks', file)}
-                  onAdd={() => openStore('resourcepack')}
-                  onOpen={() => void window.gear.instances.open(instance.id, 'resourcepacks')}
-                  onRefresh={() => void loadFiles('resourcepacks')}
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    onClick={() => setResourceTab('resourcepacks')}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold transition',
+                      resourceTab === 'resourcepacks'
+                        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        : 'text-white/40 hover:bg-white/5 hover:text-white/75'
+                    )}
+                  >
+                    <Layers size={13} />
+                    Texturas
+                    <span className="rounded bg-white/10 px-1 text-[9px] text-white/50">
+                      {files.resourcepacks.length}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setResourceTab('shaderpacks')}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold transition',
+                      resourceTab === 'shaderpacks'
+                        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        : 'text-white/40 hover:bg-white/5 hover:text-white/75'
+                    )}
+                  >
+                    <Sparkles size={13} />
+                    Shaders
+                    <span className="rounded bg-white/10 px-1 text-[9px] text-white/50">
+                      {files.shaderpacks.length}
+                    </span>
+                  </button>
+                </div>
+
+                <UpdatesPanel
+                  label={resourceTab === 'resourcepacks' ? 'texturas' : 'shaders'}
+                  updates={updates[resourceTab]}
+                  checking={checkingUpdates === resourceTab}
+                  updating={updatingMod}
+                  onCheck={() => void checkUpdates(resourceTab)}
+                  onApply={(update) => void applyUpdate(resourceTab, update)}
+                  onApplyAll={() => void applyAllUpdates(resourceTab)}
                 />
+
                 <FileList
-                  title="Shaders"
-                  description="Paquetes de shaders para Iris/Sodium."
-                  files={files.shaderpacks}
-                  type="shaderpacks"
+                  title={resourceTab === 'resourcepacks' ? 'Resource packs' : 'Shaders'}
+                  description={
+                    resourceTab === 'resourcepacks'
+                      ? 'Texturas y paquetes de recursos.'
+                      : 'Paquetes de shaders para Iris/Sodium.'
+                  }
+                  files={files[resourceTab]}
+                  type={resourceTab}
                   icons={modIcons}
                   busy={busy}
-                  onToggle={(file) => void toggleFile('shaderpacks', file)}
-                  onRemove={(file) => void removeFile('shaderpacks', file)}
-                  onAdd={() => openStore('shader')}
-                  onOpen={() => void window.gear.instances.open(instance.id, 'shaderpacks')}
-                  onRefresh={() => void loadFiles('shaderpacks')}
+                  onToggle={(file) => void toggleFile(resourceTab, file)}
+                  onRemove={(file) => void removeFile(resourceTab, file)}
+                  onAdd={() => openStore(resourceTab === 'resourcepacks' ? 'resourcepack' : 'shader')}
+                  onOpen={() => void window.gear.instances.open(instance.id, resourceTab)}
+                  onRefresh={() => void loadFiles(resourceTab)}
                 />
               </div>
             )}
@@ -1158,6 +1207,7 @@ export function InstanceDetails({
 }
 
 function UpdatesPanel({
+  label,
   updates,
   checking,
   updating,
@@ -1165,6 +1215,7 @@ function UpdatesPanel({
   onApply,
   onApplyAll
 }: {
+  label: string
   updates: ModUpdate[]
   checking: boolean
   updating: string | null
@@ -1180,7 +1231,9 @@ function UpdatesPanel({
             <ArrowUpCircle size={14} />
           </span>
           <div>
-            <h3 className="text-[12px] font-semibold text-white/80">Actualizaciones de mods</h3>
+            <h3 className="text-[12px] font-semibold text-white/80">
+              Actualizaciones de {label}
+            </h3>
             <p className="text-[10px] text-white/30">
               {updates.length > 0
                 ? `${updates.length} actualización(es) pendiente(s)`
