@@ -247,7 +247,7 @@ button {
 .hero-content {
   position: absolute;
   left: 50px;
-  bottom: 238px;
+  bottom: 330px;
   max-width: min(680px, 56vw);
   z-index: 2;
   animation: rise 0.55s ease both;
@@ -356,7 +356,7 @@ h1 {
 .hero-side {
   position: absolute;
   right: 42px;
-  bottom: 238px;
+  bottom: 330px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

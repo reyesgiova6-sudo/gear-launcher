@@ -67,6 +67,7 @@ function paintHero(instance) {
   }
   hero.classList.remove('has-image')
   heroBg.style.backgroundImage = ''
+  $('hero-hint').textContent = 'Fondo generado'
 }
 
 async function selectInstance(id) {
@@ -83,6 +84,9 @@ async function selectInstance(id) {
     if (image) {
       heroBg.style.backgroundImage = `url("${image}")`
       hero.classList.add('has-image')
+      $('hero-hint').textContent = `Captura de ${instance.name}`
+    } else {
+      $('hero-hint').textContent = 'Fondo generado · añade capturas al jugar'
     }
   } catch {
     /* sin captura */
