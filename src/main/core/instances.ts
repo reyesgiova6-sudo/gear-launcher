@@ -528,7 +528,7 @@ export async function listScreenshots(id: string, limit = 36): Promise<Screensho
 
 const modIconCache = new Map<string, ModIconInfo>()
 
-async function fileSha1(path: string): Promise<string> {
+export async function fileSha1(path: string): Promise<string> {
   return await new Promise((resolve, reject) => {
     const hash = createHash('sha1')
     const stream = createReadStream(path)

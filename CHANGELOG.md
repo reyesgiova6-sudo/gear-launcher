@@ -2,6 +2,18 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.7.0 — 2026-11-29
+
+### Añadido
+
+- **Analizador de crashes**: lee el último `crash-reports/*.txt` o `latest.log` y detecta falta de RAM,
+  `lwjgl.dll`, conflictos/dependencias de mods, duplicados, Java incorrecta, Mixin, problemas de GPU
+  y permisos. Muestra qué hacer en la pestaña **Logs**.
+- **Actualizaciones de mods**: compara el SHA-1 de cada `.jar` con Modrinth, muestra las versiones
+  nuevas compatibles con tu Minecraft/loader y permite actualizar uno o todos.
+- **Dependencias**: al actualizar, descarga las dependencias requeridas que falten.
+- Prefiere versiones estables; usa beta/alpha solo si el mod no tiene release para esa versión.
+
 ## 0.6.0 — 2026-11-29
 
 ### Mejorado

@@ -3,6 +3,7 @@ import type {
   AppConfig,
   BackupInfo,
   ContentType,
+  CrashAnalysis,
   CreateInstanceInput,
   GameStatus,
   InstallResult,
@@ -11,6 +12,7 @@ import type {
   InstanceFile,
   InstanceLog,
   ModIconInfo,
+  ModUpdate,
   JavaInfo,
   LaunchLogLine,
   LoaderType,
@@ -118,6 +120,9 @@ export interface GearApi {
     log(id: string): Promise<InstanceLog | null>
     screenshots(id: string): Promise<ScreenshotInfo[]>
     modIcons(id: string): Promise<Record<string, ModIconInfo>>
+    analyzeCrash(id: string): Promise<CrashAnalysis | null>
+    checkModUpdates(id: string): Promise<ModUpdate[]>
+    applyModUpdate(id: string, update: ModUpdate): Promise<void>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>

@@ -58,18 +58,30 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] **Iconos reales** de mods (Modrinth), resource packs/shaders (`pack.png`) y mundos (`icon.png`).
 - [x] Banner de instancia, tarjetas de resumen y accesos rápidos.
 
-## 0.7.0 — Lote 5
+## 0.7.0 — completado
 
-- [ ] **Modo extremo**: cerrar GEAR al jugar y reabrir al salir con un vigilante ligero.
-- [ ] **Virtualizar listas** y cachear iconos/avatares en disco.
-- [ ] **Varias cuentas** con cambio rápido en la barra lateral.
-- [ ] **Actualizar mods instalados** (detección por hash + última versión compatible).
-- [ ] **Lista de servidores** con ping, MOTD y jugadores online.
-- [ ] **Galería de capturas** a pantalla completa y gestión avanzada de shaders.
-- [ ] **i18n ES/EN**, atajos de teclado y accesibilidad.
-- [ ] **Crash reporter local opcional** con consentimiento.
-- [ ] **Separar `src/main/index.ts`** en módulos.
-- [ ] **Actualizaciones delta** y **canal beta/estable**.
+- [x] **Analizador de crashes** con diagnósticos accionables.
+- [x] **Actualizar mods** por SHA-1 contra Modrinth, con dependencias.
+- [x] Preferencia por versiones estables.
+
+## 0.8.0 — Lote 5
+
+- [ ] **Servidores**: lista con ping, MOTD, jugadores y quick play.
+- [ ] **Grupos de instancias** (etiquetas/carpetas).
+- [ ] **Cambio rápido de cuenta** desde la barra lateral.
+- [ ] **Gestión de mundos**: renombrar, duplicar, borrar y exportar.
+- [ ] **Orden de resource packs/shaders** en `options.txt`.
+
+## 0.9.0 — Lote 6
+
+- [ ] **Cola de descargas** con pausar/cancelar/reintentar.
+- [ ] **Icono personalizado por instancia**.
+- [ ] **Discord Rich Presence** configurable.
+- [ ] **Modo extremo** de RAM.
+- [ ] **Virtualizar listas** y cachear iconos/avatares.
+- [ ] **i18n ES/EN** y atajos.
+- [ ] **Separar `src/main/index.ts`**.
+- [ ] **Actualizaciones delta** y canal beta.
 
 ## Ideas a evaluar
 

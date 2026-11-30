@@ -15,6 +15,8 @@ import { createInstance, deleteInstance, listMods, migrateInstanceFolders } from
 import { installPerformance } from './core/modrinth'
 import { getConfig, saveConfig } from './core/store'
 import { installUpdate, setPendingForTest } from './core/updater'
+import { analyzeCrash } from './core/crash'
+import { checkModUpdates } from './core/modupdates'
 import { createOfflineAccount } from './core/auth'
 import { loadSkin, resetSkin, uploadSkin } from './core/skins'
 import { defaultContentRoot, getContentRoot, paths, setContentRoot } from './core/paths'
@@ -302,6 +304,39 @@ async function runLaunchTest(instanceId: string): Promise<void> {
     console.log('[launch-test] proceso lanzado')
   } catch (error) {
     console.error('[launch-test] FAIL', error)
+    app.exit(1)
+  }
+}
+
+async function runInstanceToolsTest(instanceId?: string): Promise<void> {
+  try {
+    await applyContentRoot()
+    const config = await getConfig()
+    const instance = instanceId
+      ? config.instances.find((item) => item.id === instanceId)
+      : config.instances[0]
+    if (!instance) throw new Error('No hay instancias')
+    console.log(`[tools] instancia: ${instance.name} (${instance.id})`)
+
+    const crash = await analyzeCrash(instance.id)
+    if (crash) {
+      console.log(`[tools] crash: ${crash.file}`)
+      for (const finding of crash.findings) {
+        console.log(`[tools]   [${finding.severity}] ${finding.title} -> ${finding.action}`)
+      }
+    } else {
+      console.log('[tools] sin crash-reports/logs')
+    }
+
+    const updates = await checkModUpdates(instance.id)
+    console.log(`[tools] actualizaciones de mods: ${updates.length}`)
+    for (const update of updates.slice(0, 8)) {
+      console.log(`[tools]   ${update.title}: ${update.currentVersion} -> ${update.latestVersion}`)
+    }
+    console.log('[tools] OK')
+    app.exit(0)
+  } catch (error) {
+    console.error('[tools] FAIL', error)
     app.exit(1)
   }
 }
@@ -917,6 +952,12 @@ if (!gotLock) {
   })
 
   app.whenReady().then(async () => {
+    const toolsArg = process.argv.find((arg) => arg.startsWith('--selftest-instance-tools'))
+    if (toolsArg) {
+      await runInstanceToolsTest(toolsArg.includes('=') ? toolsArg.split('=')[1] : undefined)
+      return
+    }
+
     const launchTestArg = process.argv.find((arg) => arg.startsWith('--launch-test='))
     if (launchTestArg) {
       await applyContentRoot()

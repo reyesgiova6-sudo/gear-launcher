@@ -1,18 +1,28 @@
-## GEAR 0.6.0
+## GEAR 0.7.0
 
-### Ventana de instancia más bonita
+### Analizador de crashes
 
-- **Panel lateral** con Resumen, Mods, Recursos, Mundos, Capturas y Logs, con iconos y contadores.
-- **Banner** de la instancia con emoji, versión, loader, RAM y botones Jugar/Carpeta/Editar.
-- **Iconos reales**:
-  - Mods: icono y nombre desde **Modrinth** (detección por SHA-1 del `.jar`).
-  - Resource packs y shaders: `pack.png` del propio ZIP.
-  - Mundos: `icon.png` de cada mundo.
-- Tarjetas de resumen, notas y accesos rápidos más limpios.
+En **Instancia → Logs → Analizar**:
+
+- Falta de RAM (`OutOfMemoryError`).
+- `lwjgl.dll` / nativos modernos.
+- Conflictos y dependencias de mods.
+- Mods duplicados, Java incorrecta, Mixin, GPU y permisos.
+- Si no reconoce el error, te dice cómo exportar el diagnóstico.
+
+### Actualizar mods
+
+En **Instancia → Mods → Buscar**:
+
+- Detecta actualizaciones por **SHA-1** contra Modrinth.
+- Muestra versión actual → nueva y el icono del mod.
+- **Actualizar** uno o **Actualizar todo**.
+- Descarga las **dependencias requeridas** que falten y elimina el archivo anterior.
+- Prefiere versiones estables; si el mod solo tiene beta para tu Minecraft, ofrece la beta.
 
 ### Recordatorio
 
-- Actualizaciones automáticas: solo cambian `app.asar`, nunca `GEAR.exe`.
+- Actualizaciones de GEAR: solo cambian `app.asar`, nunca `GEAR.exe`.
 - Smart App Control: usa el instalador por script si el `setup.exe` está bloqueado.
 - Firma de código: [SignPath Foundation](https://signpath.org/foundation). Privacidad:
   [PRIVACY.md](https://github.com/reyesgiova6-sudo/gear-launcher/blob/main/PRIVACY.md).

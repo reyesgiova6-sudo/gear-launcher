@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import {
+  AlertTriangle,
   Archive,
+  ArrowUpCircle,
   CalendarDays,
   Camera,
   Clock3,
@@ -9,6 +11,7 @@ import {
   Globe,
   HardDrive,
   Image as ImageIcon,
+  Info,
   Layers,
   LayoutDashboard,
   Loader2,
@@ -21,6 +24,7 @@ import {
   Settings2,
   Sparkles,
   Square,
+  Stethoscope,
   Trash2
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -33,11 +37,13 @@ import {
   LOADER_LABEL,
   type BackupInfo,
   type ContentType,
+  type CrashAnalysis,
   type Instance,
   type InstanceContentType,
   type InstanceFile,
   type InstanceLog,
   type ModIconInfo,
+  type ModUpdate,
   type ScreenshotInfo,
   type WorldInfo
 } from '../../../shared/types'
@@ -82,6 +88,11 @@ export function InstanceDetails({
   const [size, setSize] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null)
+  const [analysis, setAnalysis] = useState<CrashAnalysis | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [updates, setUpdates] = useState<ModUpdate[]>([])
+  const [checkingUpdates, setCheckingUpdates] = useState(false)
+  const [updatingMod, setUpdatingMod] = useState<string | null>(null)
 
   const running = game.instanceId === instance.id && game.state !== 'idle' && game.state !== 'exited'
 
@@ -239,6 +250,55 @@ export function InstanceDetails({
     } finally {
       setBusy(null)
     }
+  }
+
+  async function analyze(): Promise<void> {
+    try {
+      setAnalyzing(true)
+      const result = await window.gear.instances.analyzeCrash(instance.id)
+      setAnalysis(result)
+      if (!result) toast('No hay crash-reports ni logs todavía', 'info')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+  async function checkUpdates(): Promise<void> {
+    try {
+      setCheckingUpdates(true)
+      const list = await window.gear.instances.checkModUpdates(instance.id)
+      setUpdates(list)
+      toast(
+        list.length > 0 ? `${list.length} actualización(es) disponible(s)` : 'Todos los mods están actualizados',
+        list.length > 0 ? 'success' : 'info'
+      )
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setCheckingUpdates(false)
+    }
+  }
+
+  async function applyUpdate(update: ModUpdate): Promise<void> {
+    try {
+      setUpdatingMod(update.fileName)
+      await window.gear.instances.applyModUpdate(instance.id, update)
+      await loadFiles('mods')
+      setUpdates((current) => current.filter((item) => item.fileName !== update.fileName))
+      toast(`«${update.title}» actualizado a ${update.latestVersion}`, 'success')
+    } catch (error) {
+      toast(errorText(error), 'error')
+    } finally {
+      setUpdatingMod(null)
+    }
+  }
+
+  async function applyAllUpdates(): Promise<void> {
+    const queue = [...updates]
+    for (const update of queue) await applyUpdate(update)
+    await window.gear.instances.modIcons(instance.id).then(setModIcons).catch(() => undefined)
   }
 
   function openStore(type: ContentType): void {
@@ -452,19 +512,29 @@ export function InstanceDetails({
             )}
 
             {tab === 'mods' && (
-              <FileList
-                title="Mods instalados"
-                description="Activa, desactiva o elimina mods de esta instancia."
-                files={files.mods}
-                type="mods"
-                icons={modIcons}
-                busy={busy}
-                onToggle={(file) => void toggleFile('mods', file)}
-                onRemove={(file) => void removeFile('mods', file)}
-                onAdd={() => openStore('mod')}
-                onOpen={() => void window.gear.instances.open(instance.id, 'mods')}
-                onRefresh={() => void loadFiles('mods')}
-              />
+              <div className="flex flex-col gap-4">
+                <UpdatesPanel
+                  updates={updates}
+                  checking={checkingUpdates}
+                  updating={updatingMod}
+                  onCheck={() => void checkUpdates()}
+                  onApply={(update) => void applyUpdate(update)}
+                  onApplyAll={() => void applyAllUpdates()}
+                />
+                <FileList
+                  title="Mods instalados"
+                  description="Activa, desactiva o elimina mods de esta instancia."
+                  files={files.mods}
+                  type="mods"
+                  icons={modIcons}
+                  busy={busy}
+                  onToggle={(file) => void toggleFile('mods', file)}
+                  onRemove={(file) => void removeFile('mods', file)}
+                  onAdd={() => openStore('mod')}
+                  onOpen={() => void window.gear.instances.open(instance.id, 'mods')}
+                  onRefresh={() => void loadFiles('mods')}
+                />
+              </div>
             )}
 
             {tab === 'resources' && (
@@ -692,7 +762,7 @@ export function InstanceDetails({
               </section>
             )}
 
-            {tab === 'logs' && (
+                {tab === 'logs' && (
               <section className="flex flex-col gap-2">
                 <SectionHeader
                   title="Log del juego"
@@ -716,8 +786,83 @@ export function InstanceDetails({
                     </>
                   }
                 />
+                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-400/10 text-rose-300">
+                        <Stethoscope size={14} />
+                      </span>
+                      <div>
+                        <h3 className="text-[12px] font-semibold text-white/80">
+                          Diagnóstico de crashes
+                        </h3>
+                        <p className="text-[10px] text-white/30">
+                          Analiza el último crash y te dice qué hacer.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => void analyze()}
+                      disabled={analyzing}
+                      className="btn btn-primary px-3 py-1.5 text-[10.5px]"
+                    >
+                      {analyzing ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <Stethoscope size={12} />
+                      )}
+                      Analizar
+                    </button>
+                  </div>
+
+                  {analysis && (
+                    <div className="mt-3 flex flex-col gap-2">
+                      {analysis.findings.map((finding, index) => (
+                        <div
+                          key={index}
+                          className={cn(
+                            'rounded-lg border px-3 py-2',
+                            finding.severity === 'error'
+                              ? 'border-rose-400/20 bg-rose-400/[0.06]'
+                              : finding.severity === 'warning'
+                                ? 'border-amber-400/20 bg-amber-400/[0.05]'
+                                : 'border-sky-400/20 bg-sky-400/[0.05]'
+                          )}
+                        >
+                          <p
+                            className={cn(
+                              'flex items-center gap-1.5 text-[11px] font-semibold',
+                              finding.severity === 'error'
+                                ? 'text-rose-200'
+                                : finding.severity === 'warning'
+                                  ? 'text-amber-200'
+                                  : 'text-sky-200'
+                            )}
+                          >
+                            {finding.severity === 'info' ? (
+                              <Info size={12} />
+                            ) : (
+                              <AlertTriangle size={12} />
+                            )}
+                            {finding.title}
+                          </p>
+                          <p className="mt-1 text-[10px] leading-relaxed text-white/45">
+                            {finding.detail}
+                          </p>
+                          <p className="mt-1 text-[10px] leading-relaxed text-white/65">
+                            <span className="font-semibold">Qué hacer: </span>
+                            {finding.action}
+                          </p>
+                        </div>
+                      ))}
+                      <p className="text-[9px] text-white/25">
+                        {analysis.file} · {new Date(analysis.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  )}
+                </div>
                 {log ? (
-                  <pre className="max-h-[54vh] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-[10px] leading-relaxed text-white/55">
+                  <pre className="max-h-[46vh] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-[10px] leading-relaxed text-white/55">
                     {log.content || '(vacío)'}
                   </pre>
                 ) : (
@@ -729,6 +874,99 @@ export function InstanceDetails({
         </div>
       </div>
     </Modal>
+  )
+}
+
+function UpdatesPanel({
+  updates,
+  checking,
+  updating,
+  onCheck,
+  onApply,
+  onApplyAll
+}: {
+  updates: ModUpdate[]
+  checking: boolean
+  updating: string | null
+  onCheck: () => void
+  onApply: (update: ModUpdate) => void
+  onApplyAll: () => void
+}): ReactElement {
+  return (
+    <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300">
+            <ArrowUpCircle size={14} />
+          </span>
+          <div>
+            <h3 className="text-[12px] font-semibold text-white/80">Actualizaciones de mods</h3>
+            <p className="text-[10px] text-white/30">
+              {updates.length > 0
+                ? `${updates.length} actualización(es) pendiente(s)`
+                : 'Comprueba si hay versiones nuevas compatibles'}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-1.5">
+          {updates.length > 0 && (
+            <button
+              onClick={onApplyAll}
+              disabled={Boolean(updating)}
+              className="btn btn-primary px-3 py-1.5 text-[10.5px]"
+            >
+              {updating ? <Loader2 size={12} className="animate-spin" /> : null}
+              Actualizar todo
+            </button>
+          )}
+          <button
+            onClick={onCheck}
+            disabled={checking}
+            className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+          >
+            {checking ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+            Buscar
+          </button>
+        </div>
+      </div>
+
+      {updates.length > 0 && (
+        <div className="mt-3 flex flex-col gap-1.5">
+          {updates.map((update) => (
+            <div
+              key={update.fileName}
+              className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-2"
+            >
+              <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/25">
+                {update.iconUrl ? (
+                  <img src={update.iconUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <Package size={15} className="text-white/30" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-semibold text-white/80">{update.title}</p>
+                <p className="text-[9.5px] text-white/35">
+                  {update.currentVersion} → <span className="text-emerald-300">{update.latestVersion}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => onApply(update)}
+                disabled={updating === update.fileName}
+                className="btn btn-ghost shrink-0 px-2.5 py-1 text-[10px]"
+              >
+                {updating === update.fileName ? (
+                  <Loader2 size={11} className="animate-spin" />
+                ) : (
+                  <ArrowUpCircle size={11} />
+                )}
+                Actualizar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 

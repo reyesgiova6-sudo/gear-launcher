@@ -152,6 +152,36 @@ export interface ModIconInfo {
   iconUrl?: string
 }
 
+export interface CrashFinding {
+  severity: 'error' | 'warning' | 'info'
+  title: string
+  detail: string
+  action: string
+}
+
+export interface CrashAnalysis {
+  file: string
+  createdAt: number
+  size: number
+  findings: CrashFinding[]
+  excerpt: string
+}
+
+export interface ModUpdate {
+  fileName: string
+  title: string
+  iconUrl?: string
+  currentVersion: string
+  latestVersion: string
+  projectId: string
+  versionId: string
+  downloadUrl: string
+  downloadName: string
+  sha1?: string
+  size?: number
+  dependencies: { projectId?: string; versionId?: string; name?: string }[]
+}
+
 export interface UpdateInfo {
   version: string
   notes: string

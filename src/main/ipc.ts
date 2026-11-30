@@ -56,6 +56,8 @@ import { installContent, installModpack, installPerformance, searchProjects, get
 import { logBus } from './core/logbus'
 import { createDiagnosticZip } from './core/diagnostics'
 import { isAllowedExternalUrl } from './core/links'
+import { analyzeCrash } from './core/crash'
+import { applyModUpdate, checkModUpdates } from './core/modupdates'
 import {
   createInstanceSchema,
   folderSchema,
@@ -64,6 +66,7 @@ import {
   instancePatchSchema,
   instanceContentSchema,
   localSkinSchema,
+  modUpdateSchema,
   offlineNameSchema,
   optionalNameSchema,
   parseInput,
@@ -424,6 +427,18 @@ export function registerIpc(): void {
 
   ipcMain.handle('instances:modIcons', async (_event, rawId) =>
     getModIcons(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('instances:analyzeCrash', async (_event, rawId) =>
+    analyzeCrash(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('mods:checkUpdates', async (_event, rawId) =>
+    checkModUpdates(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('mods:applyUpdate', async (_event, rawId, rawUpdate) =>
+    applyModUpdate(parseInput(idSchema, rawId), parseInput(modUpdateSchema, rawUpdate))
   )
 
   ipcMain.handle('instances:export', async (_event, rawId) => {

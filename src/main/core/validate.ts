@@ -117,6 +117,29 @@ export const storagePathSchema = z.string().min(2).max(400)
 
 export const instanceContentSchema = z.enum(['mods', 'resourcepacks', 'shaderpacks'])
 
+export const modUpdateSchema = z.object({
+  fileName: z.string().max(200),
+  title: z.string().max(200),
+  iconUrl: z.string().max(500).optional(),
+  currentVersion: z.string().max(100),
+  latestVersion: z.string().max(100),
+  projectId: z.string().max(100),
+  versionId: z.string().max(100),
+  downloadUrl: z.string().url().max(1200),
+  downloadName: z.string().max(200),
+  sha1: z.string().max(64).optional(),
+  size: z.number().int().nonnegative().optional(),
+  dependencies: z
+    .array(
+      z.object({
+        projectId: z.string().max(100).optional(),
+        versionId: z.string().max(100).optional(),
+        name: z.string().max(200).optional()
+      })
+    )
+    .max(30)
+})
+
 export const versionFiltersSchema = z.object({
   mcVersion: z.string().max(40).optional(),
   loader: z.string().max(40).optional()
