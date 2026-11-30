@@ -2,6 +2,17 @@
 
 Todas las versiones notables de GEAR Launcher.
 
+## 0.6.0 — 2026-11-29
+
+### Mejorado
+
+- **Ventana de instancia rediseñada**: panel lateral con iconos y contadores, banner de la instancia
+  y accesos rápidos.
+- **Iconos reales**: mods desde Modrinth (por hash SHA-1), `pack.png` de resource packs y shaders, e
+  `icon.png` de los mundos.
+- Miniaturas de capturas y log integrado más limpios.
+- Acciones más claras: Jugar, Carpeta y Editar siempre visibles.
+
 ## 0.5.0 — 2026-11-29
 
 ### Añadido

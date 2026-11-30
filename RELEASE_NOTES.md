@@ -1,16 +1,14 @@
-## GEAR 0.5.0
+## GEAR 0.6.0
 
-### Ventana de instancia (estilo Prism)
+### Ventana de instancia más bonita
 
-Pulsa **⋮ → Abrir instancia** en cualquier instancia. Dentro tienes:
-
-- **Resumen**: versión, loader, RAM, tamaño, tiempo jugado, notas y accesos rápidos.
-- **Mods**: activar/desactivar, eliminar y **Añadir** desde Modrinth.
-- **Recursos**: resource packs y shaders, con activar/desactivar y añadir.
-- **Mundos**: abre cada mundo y crea/restaura backups.
-- **Capturas**: miniaturas de las screenshots.
-- **Logs**: `latest.log` en vivo.
-- **Ajustes**: editar nombre, RAM, Java y argumentos.
+- **Panel lateral** con Resumen, Mods, Recursos, Mundos, Capturas y Logs, con iconos y contadores.
+- **Banner** de la instancia con emoji, versión, loader, RAM y botones Jugar/Carpeta/Editar.
+- **Iconos reales**:
+  - Mods: icono y nombre desde **Modrinth** (detección por SHA-1 del `.jar`).
+  - Resource packs y shaders: `pack.png` del propio ZIP.
+  - Mundos: `icon.png` de cada mundo.
+- Tarjetas de resumen, notas y accesos rápidos más limpios.
 
 ### Recordatorio
 

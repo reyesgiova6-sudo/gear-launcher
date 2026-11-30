@@ -56,6 +56,7 @@ const api: GearApi = {
       ipcRenderer.invoke('instances:removeFile', id, type, fileName),
     log: (id) => ipcRenderer.invoke('instances:log', id),
     screenshots: (id) => ipcRenderer.invoke('instances:screenshots', id),
+    modIcons: (id) => ipcRenderer.invoke('instances:modIcons', id),
     mods: (id) => ipcRenderer.invoke('instances:mods', id),
     toggleMod: (id, fileName) => ipcRenderer.invoke('instances:toggleMod', id, fileName),
     removeMod: (id, fileName) => ipcRenderer.invoke('instances:removeMod', id, fileName),

@@ -1,13 +1,16 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import {
   Archive,
-  Boxes,
+  CalendarDays,
   Camera,
-  FileText,
+  Clock3,
+  Cpu,
   FolderOpen,
   Globe,
+  HardDrive,
   Image as ImageIcon,
   Layers,
+  LayoutDashboard,
   Loader2,
   Package,
   Pencil,
@@ -16,6 +19,7 @@ import {
   RefreshCw,
   ScrollText,
   Settings2,
+  Sparkles,
   Square,
   Trash2
 } from 'lucide-react'
@@ -25,6 +29,7 @@ import { Toggle } from './Toggle'
 import { useApp } from '../state/AppContext'
 import { cn, errorText, formatBytes, formatPlaytime, timeAgo } from '../lib/utils'
 import {
+  LOADER_COLOR,
   LOADER_LABEL,
   type BackupInfo,
   type ContentType,
@@ -32,20 +37,25 @@ import {
   type InstanceContentType,
   type InstanceFile,
   type InstanceLog,
+  type ModIconInfo,
   type ScreenshotInfo,
   type WorldInfo
 } from '../../../shared/types'
 
 type Tab = 'overview' | 'mods' | 'resources' | 'worlds' | 'screenshots' | 'logs'
 
-const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'overview', label: 'Resumen', icon: Boxes },
+const SECTIONS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: 'overview', label: 'Resumen', icon: LayoutDashboard },
   { id: 'mods', label: 'Mods', icon: Package },
   { id: 'resources', label: 'Recursos', icon: Layers },
   { id: 'worlds', label: 'Mundos', icon: Globe },
   { id: 'screenshots', label: 'Capturas', icon: Camera },
   { id: 'logs', label: 'Logs', icon: ScrollText }
 ]
+
+function prettyName(file: string): string {
+  return file.replace(/\.(jar|zip)(\.disabled)?$/i, '')
+}
 
 export function InstanceDetails({
   instance,
@@ -63,6 +73,7 @@ export function InstanceDetails({
     resourcepacks: [],
     shaderpacks: []
   })
+  const [modIcons, setModIcons] = useState<Record<string, ModIconInfo>>({})
   const [worlds, setWorlds] = useState<WorldInfo[]>([])
   const [screenshots, setScreenshots] = useState<ScreenshotInfo[]>([])
   const [log, setLog] = useState<InstanceLog | null>(null)
@@ -73,6 +84,15 @@ export function InstanceDetails({
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null)
 
   const running = game.instanceId === instance.id && game.state !== 'idle' && game.state !== 'exited'
+
+  const counts: Record<Tab, number> = {
+    overview: 0,
+    mods: files.mods.length,
+    resources: files.resourcepacks.length + files.shaderpacks.length,
+    worlds: worlds.length,
+    screenshots: screenshots.length,
+    logs: log ? 1 : 0
+  }
 
   async function loadFiles(type: InstanceContentType): Promise<void> {
     try {
@@ -116,20 +136,32 @@ export function InstanceDetails({
   }
 
   useEffect(() => {
+    let active = true
     void loadFiles('mods')
     void loadFiles('resourcepacks')
     void loadFiles('shaderpacks')
     void loadWorlds()
     void loadBackups()
+    void loadScreenshots()
     window.gear.instances
       .size(instance.id)
-      .then(setSize)
+      .then((value) => {
+        if (active) setSize(value)
+      })
       .catch(() => undefined)
+    window.gear.instances
+      .modIcons(instance.id)
+      .then((icons) => {
+        if (active) setModIcons(icons)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instance.id])
 
   useEffect(() => {
-    if (tab === 'screenshots' && screenshots.length === 0) void loadScreenshots()
     if (tab === 'logs' && !log) void loadLog()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
@@ -224,385 +256,575 @@ export function InstanceDetails({
         instance.loader.version ? ` ${instance.loader.version}` : ''
       }`}
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              className={cn(
-                'flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11.5px] font-semibold transition',
-                tab === id
-                  ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                  : 'text-white/40 hover:bg-white/5 hover:text-white/75'
-              )}
-            >
-              <Icon size={13} />
-              {label}
-              {id === 'mods' && files.mods.length > 0 && (
-                <span className="rounded bg-white/10 px-1 text-[9px] text-white/50">
-                  {files.mods.length}
-                </span>
-              )}
-            </button>
-          ))}
-          <button
-            onClick={onEdit}
-            className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11.5px] font-semibold text-white/40 transition hover:bg-white/5 hover:text-white/75"
-          >
-            <Settings2 size={13} />
-            Ajustes
-          </button>
-        </div>
-
-        {tab === 'overview' && (
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label="Versión" value={`Minecraft ${instance.mcVersion}`} />
-              <Stat
-                label="Loader"
-                value={`${LOADER_LABEL[instance.loader.type]}${
-                  instance.loader.version ? ` ${instance.loader.version}` : ''
-                }`}
-              />
-              <Stat label="RAM" value={`${Math.round(instance.ramMb / 1024)} GB`} />
-              <Stat label="Tamaño" value={formatBytes(size)} />
-              <Stat label="Tiempo jugado" value={formatPlaytime(instance.playtimeMs)} />
-              <Stat label="Última sesión" value={timeAgo(instance.lastPlayedAt)} />
-              <Stat label="Carpeta" value={instance.id} />
-              <Stat label="Java" value={instance.javaPath ? 'Personalizado' : 'Automático'} />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
+      <div className="flex min-h-[68vh] flex-col gap-5 lg:flex-row">
+        <aside className="flex shrink-0 flex-row gap-1 overflow-x-auto pb-1 lg:w-[198px] lg:flex-col lg:overflow-visible lg:border-r lg:border-white/[0.06] lg:pb-0 lg:pr-4">
+          {SECTIONS.map(({ id, label, icon: Icon }) => {
+            const active = tab === id
+            return (
               <button
-                onClick={() => (running ? void stop() : void play(instance.id))}
-                className={cn('btn px-4 py-2 text-xs', running ? 'btn-ghost' : 'btn-primary')}
+                key={id}
+                onClick={() => setTab(id)}
+                className={cn(
+                  'relative flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12px] font-semibold transition',
+                  active
+                    ? 'bg-[var(--accent)]/12 text-white'
+                    : 'text-white/40 hover:bg-white/[0.04] hover:text-white/75'
+                )}
               >
-                {running ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
-                {running ? 'Detener' : 'Jugar'}
-              </button>
-              <button
-                onClick={() => void window.gear.instances.open(instance.id)}
-                className="btn btn-ghost px-4 py-2 text-xs"
-              >
-                <FolderOpen size={13} />
-                Abrir carpeta
-              </button>
-              <button onClick={onEdit} className="btn btn-ghost px-4 py-2 text-xs">
-                <Pencil size={13} />
-                Editar instancia
-              </button>
-            </div>
-
-            <div>
-              <label className="label">Notas de la instancia</label>
-              <textarea
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                rows={4}
-                placeholder="Mods obligatorios, versión de shaders, contraseñas de servidores…"
-                className="input resize-y text-[11.5px] leading-relaxed"
-              />
-              <div className="mt-2 flex justify-end">
-                <button
-                  onClick={() => void saveNotes()}
-                  disabled={busy === 'notes'}
-                  className="btn btn-ghost px-3 py-1.5 text-[11px]"
-                >
-                  {busy === 'notes' ? <Loader2 size={12} className="animate-spin" /> : null}
-                  Guardar notas
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === 'mods' && (
-          <FileSection
-            type="mods"
-            title="Mods instalados"
-            description="Activa, desactiva o elimina mods de esta instancia."
-            files={files.mods}
-            busy={busy}
-            onToggle={(file) => void toggleFile('mods', file)}
-            onRemove={(file) => void removeFile('mods', file)}
-            onAdd={() => openStore('mod')}
-            onOpen={() => void window.gear.instances.open(instance.id, 'mods')}
-            onRefresh={() => void loadFiles('mods')}
-          />
-        )}
-
-        {tab === 'resources' && (
-          <div className="flex flex-col gap-5">
-            <FileSection
-              type="resourcepacks"
-              title="Resource packs"
-              description="Texturas y paquetes de recursos."
-              files={files.resourcepacks}
-              busy={busy}
-              onToggle={(file) => void toggleFile('resourcepacks', file)}
-              onRemove={(file) => void removeFile('resourcepacks', file)}
-              onAdd={() => openStore('resourcepack')}
-              onOpen={() => void window.gear.instances.open(instance.id, 'resourcepacks')}
-              onRefresh={() => void loadFiles('resourcepacks')}
-            />
-            <FileSection
-              type="shaderpacks"
-              title="Shaders"
-              description="Paquetes de shaders para Iris/Sodium."
-              files={files.shaderpacks}
-              busy={busy}
-              onToggle={(file) => void toggleFile('shaderpacks', file)}
-              onRemove={(file) => void removeFile('shaderpacks', file)}
-              onAdd={() => openStore('shader')}
-              onOpen={() => void window.gear.instances.open(instance.id, 'shaderpacks')}
-              onRefresh={() => void loadFiles('shaderpacks')}
-            />
-          </div>
-        )}
-
-        {tab === 'worlds' && (
-          <div className="flex flex-col gap-5">
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <div>
-                  <h3 className="text-[12.5px] font-semibold text-white/80">Mundos</h3>
-                  <p className="text-[10.5px] text-white/30">
-                    {worlds.length} mundo{worlds.length === 1 ? '' : 's'}
-                  </p>
-                </div>
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={() => void loadWorlds()}
-                    className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
-                  >
-                    <RefreshCw size={12} />
-                    Refrescar
-                  </button>
-                  <button
-                    onClick={() => void window.gear.instances.open(instance.id, 'saves')}
-                    className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
-                  >
-                    <FolderOpen size={12} />
-                    Carpeta
-                  </button>
-                </div>
-              </div>
-              {worlds.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/10 py-6 text-center text-[11px] text-white/30">
-                  Todavía no hay mundos en esta instancia.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {worlds.map((world) => (
-                    <div
-                      key={world.path}
-                      className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
-                    >
-                      <Globe size={15} className="shrink-0 text-emerald-300/70" />
-                      <span className="min-w-0 flex-1 truncate text-[11.5px] text-white/75">
-                        {world.name}
-                      </span>
-                      <button
-                        onClick={() => void window.gear.app.openPath(world.path)}
-                        className="rounded-lg p-1.5 text-white/35 transition hover:bg-white/10 hover:text-white"
-                        title="Abrir mundo"
-                      >
-                        <FolderOpen size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <div>
-                  <h3 className="text-[12.5px] font-semibold text-white/80">Backups de mundos</h3>
-                  <p className="text-[10.5px] text-white/30">
-                    Se guardan fuera de la instancia; restaurar crea una copia previa.
-                  </p>
-                </div>
-                <button
-                  onClick={() => void createBackup()}
-                  disabled={busy === 'backup'}
-                  className="btn btn-primary px-3 py-1.5 text-[10.5px]"
-                >
-                  {busy === 'backup' ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <Archive size={12} />
+                <span
+                  className={cn(
+                    'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full transition',
+                    active ? 'bg-[var(--accent)]' : 'opacity-0'
                   )}
-                  Crear backup
-                </button>
-              </div>
-              {backups.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/10 py-6 text-center text-[11px] text-white/30">
-                  Sin backups todavía.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {backups.map((backup) => (
-                    <div
-                      key={backup.name}
-                      className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2"
-                    >
-                      <Archive size={13} className="shrink-0 text-[var(--accent)]/70" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] text-white/70">{backup.name}</p>
-                        <p className="text-[9.5px] text-white/30">
-                          {new Date(backup.createdAt).toLocaleString()} · {formatBytes(backup.size)}
-                        </p>
-                      </div>
-                      {confirmRestore === backup.name ? (
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            onClick={() => void restoreBackup(backup.name)}
-                            disabled={busy === 'restore'}
-                            className="btn btn-danger px-2 py-1 text-[9.5px]"
-                          >
-                            Confirmar
-                          </button>
-                          <button
-                            onClick={() => setConfirmRestore(null)}
-                            className="text-[9.5px] text-white/35 hover:text-white"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            onClick={() => setConfirmRestore(backup.name)}
-                            className="rounded-lg px-2 py-1 text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10"
-                          >
-                            Restaurar
-                          </button>
-                          <button
-                            onClick={() => void deleteBackup(backup.name)}
-                            className="rounded-lg p-1 text-white/30 hover:text-rose-300"
-                          >
-                            <Trash2 size={11} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+                />
+                <Icon
+                  size={15}
+                  className={active ? 'text-[var(--accent)]' : 'text-white/35'}
+                />
+                {label}
+                {counts[id] > 0 && (
+                  <span className="ml-auto rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-white/40">
+                    {counts[id]}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+
+          <div className="mt-auto hidden flex-col gap-1 border-t border-white/[0.06] pt-3 lg:flex">
+            <button
+              onClick={onEdit}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[11.5px] font-semibold text-white/40 transition hover:bg-white/[0.04] hover:text-white/75"
+            >
+              <Settings2 size={14} className="text-white/35" />
+              Ajustes
+            </button>
+            <button
+              onClick={() => void window.gear.instances.open(instance.id)}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[11.5px] font-semibold text-white/40 transition hover:bg-white/[0.04] hover:text-white/75"
+            >
+              <FolderOpen size={14} className="text-white/35" />
+              Abrir carpeta
+            </button>
           </div>
-        )}
+        </aside>
 
-        {tab === 'screenshots' && (
-          <section>
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h3 className="text-[12.5px] font-semibold text-white/80">Capturas</h3>
-                <p className="text-[10.5px] text-white/30">
-                  {screenshots.length} imagen{screenshots.length === 1 ? '' : 'es'}
-                </p>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  onClick={() => void loadScreenshots()}
-                  className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+        <div className="min-w-0 flex-1">
+          <section
+            className="relative overflow-hidden rounded-2xl border border-white/[0.08] p-5"
+            style={{
+              background: `radial-gradient(120% 150% at 100% 0%, ${instance.color}42 0%, transparent 60%), linear-gradient(115deg, rgba(255,255,255,0.055), rgba(255,255,255,0.01))`
+            }}
+          >
+            <span className="pointer-events-none absolute -right-1 -top-3 select-none text-[92px] leading-none opacity-90 drop-shadow-[0_18px_30px_rgba(0,0,0,0.5)]">
+              {instance.emoji}
+            </span>
+            <div className="relative max-w-[78%]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="chip border-white/15 bg-white/10 text-white/80">
+                  Minecraft {instance.mcVersion}
+                </span>
+                <span
+                  className="chip border-transparent"
+                  style={{
+                    backgroundColor: `${LOADER_COLOR[instance.loader.type]}20`,
+                    color: LOADER_COLOR[instance.loader.type]
+                  }}
                 >
-                  <RefreshCw size={12} />
-                  Refrescar
-                </button>
-                <button
-                  onClick={() => void window.gear.instances.open(instance.id, 'screenshots')}
-                  className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
-                >
-                  <FolderOpen size={12} />
-                  Carpeta
-                </button>
+                  {LOADER_LABEL[instance.loader.type]}
+                  {instance.loader.version ? ` ${instance.loader.version}` : ''}
+                </span>
+                <span className="chip">
+                  <Cpu size={10} />
+                  {Math.round(instance.ramMb / 1024)} GB
+                </span>
               </div>
-            </div>
-            {screenshots.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-white/10 py-10 text-center">
-                <ImageIcon size={22} className="text-white/25" />
-                <p className="text-[11px] text-white/30">No hay capturas todavía.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {screenshots.map((shot) => (
-                  <button
-                    key={shot.name}
-                    onClick={() => void window.gear.instances.open(instance.id, 'screenshots')}
-                    className="group overflow-hidden rounded-lg border border-white/[0.07] bg-black/20 text-left"
-                    title={shot.name}
-                  >
-                    <img src={shot.dataUrl} alt={shot.name} className="aspect-video w-full object-cover" />
-                    <p className="truncate px-2 py-1 text-[9.5px] text-white/40 group-hover:text-white/70">
-                      {shot.name}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {tab === 'logs' && (
-          <section className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-[12.5px] font-semibold text-white/80">Log del juego</h3>
-                <p className="text-[10.5px] text-white/30">
-                  {log ? `${log.name} · ${formatBytes(log.size)}` : 'Sin logs todavía'}
-                </p>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  onClick={() => void loadLog()}
-                  className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
-                >
-                  <RefreshCw size={12} />
-                  Refrescar
-                </button>
-                <button
-                  onClick={() => void window.gear.instances.open(instance.id, 'logs')}
-                  className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
-                >
-                  <FolderOpen size={12} />
-                  Carpeta
-                </button>
-              </div>
-            </div>
-            {log ? (
-              <pre className="max-h-[52vh] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-[10px] leading-relaxed text-white/55">
-                {log.content || '(vacío)'}
-              </pre>
-            ) : (
-              <p className="rounded-xl border border-dashed border-white/10 py-8 text-center text-[11px] text-white/30">
-                Abre el juego una vez para generar `logs/latest.log`.
+              <h2 className="mt-3 truncate text-2xl font-bold tracking-tight text-white">
+                {instance.name}
+              </h2>
+              <p className="mt-1 text-[11px] text-white/40">
+                {formatPlaytime(instance.playtimeMs)} · última sesión {timeAgo(instance.lastPlayedAt)}
               </p>
-            )}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  onClick={() => (running ? void stop() : void play(instance.id))}
+                  className={cn('btn px-4 py-2 text-[11.5px]', running ? 'btn-ghost' : 'btn-primary')}
+                >
+                  {running ? (
+                    <Square size={13} fill="currentColor" />
+                  ) : (
+                    <Play size={13} fill="currentColor" />
+                  )}
+                  {running ? 'Detener' : 'Jugar'}
+                </button>
+                <button
+                  onClick={() => void window.gear.instances.open(instance.id)}
+                  className="btn btn-ghost px-3.5 py-2 text-[11.5px]"
+                >
+                  <FolderOpen size={13} />
+                  Carpeta
+                </button>
+                <button onClick={onEdit} className="btn btn-ghost px-3.5 py-2 text-[11.5px]">
+                  <Pencil size={13} />
+                  Editar
+                </button>
+              </div>
+            </div>
           </section>
-        )}
+
+          <div className="mt-5">
+            {tab === 'overview' && (
+              <div className="flex flex-col gap-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <StatCard
+                    icon={HardDrive}
+                    label="Tamaño"
+                    value={formatBytes(size)}
+                    tone="text-cyan-300"
+                  />
+                  <StatCard
+                    icon={Clock3}
+                    label="Tiempo jugado"
+                    value={formatPlaytime(instance.playtimeMs)}
+                    tone="text-emerald-300"
+                  />
+                  <StatCard
+                    icon={CalendarDays}
+                    label="Última sesión"
+                    value={timeAgo(instance.lastPlayedAt)}
+                    tone="text-amber-300"
+                  />
+                  <StatCard
+                    icon={Cpu}
+                    label="Java"
+                    value={instance.javaPath ? 'Personalizado' : 'Automático'}
+                    tone="text-fuchsia-300"
+                  />
+                </div>
+
+                <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-[12.5px] font-semibold text-white/80">Notas</h3>
+                      <p className="text-[10.5px] text-white/30">
+                        Mods obligatorios, versión de shaders, datos del servidor…
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => void saveNotes()}
+                      disabled={busy === 'notes'}
+                      className="btn btn-ghost px-3 py-1.5 text-[10.5px]"
+                    >
+                      {busy === 'notes' ? <Loader2 size={11} className="animate-spin" /> : null}
+                      Guardar
+                    </button>
+                  </div>
+                  <textarea
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    rows={4}
+                    placeholder="Escribe aquí lo que quieras recordar de esta instancia…"
+                    className="input resize-y text-[11.5px] leading-relaxed"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <QuickCard
+                    icon={Package}
+                    title={`${files.mods.length} mods`}
+                    description="Activa, elimina o añade mods"
+                    onClick={() => setTab('mods')}
+                  />
+                  <QuickCard
+                    icon={Layers}
+                    title={`${files.resourcepacks.length + files.shaderpacks.length} recursos`}
+                    description="Resource packs y shaders"
+                    onClick={() => setTab('resources')}
+                  />
+                  <QuickCard
+                    icon={Globe}
+                    title={`${worlds.length} mundos`}
+                    description="Abre tus partidas y backups"
+                    onClick={() => setTab('worlds')}
+                  />
+                </div>
+              </div>
+            )}
+
+            {tab === 'mods' && (
+              <FileList
+                title="Mods instalados"
+                description="Activa, desactiva o elimina mods de esta instancia."
+                files={files.mods}
+                type="mods"
+                icons={modIcons}
+                busy={busy}
+                onToggle={(file) => void toggleFile('mods', file)}
+                onRemove={(file) => void removeFile('mods', file)}
+                onAdd={() => openStore('mod')}
+                onOpen={() => void window.gear.instances.open(instance.id, 'mods')}
+                onRefresh={() => void loadFiles('mods')}
+              />
+            )}
+
+            {tab === 'resources' && (
+              <div className="flex flex-col gap-5">
+                <FileList
+                  title="Resource packs"
+                  description="Texturas y paquetes de recursos."
+                  files={files.resourcepacks}
+                  type="resourcepacks"
+                  icons={modIcons}
+                  busy={busy}
+                  onToggle={(file) => void toggleFile('resourcepacks', file)}
+                  onRemove={(file) => void removeFile('resourcepacks', file)}
+                  onAdd={() => openStore('resourcepack')}
+                  onOpen={() => void window.gear.instances.open(instance.id, 'resourcepacks')}
+                  onRefresh={() => void loadFiles('resourcepacks')}
+                />
+                <FileList
+                  title="Shaders"
+                  description="Paquetes de shaders para Iris/Sodium."
+                  files={files.shaderpacks}
+                  type="shaderpacks"
+                  icons={modIcons}
+                  busy={busy}
+                  onToggle={(file) => void toggleFile('shaderpacks', file)}
+                  onRemove={(file) => void removeFile('shaderpacks', file)}
+                  onAdd={() => openStore('shader')}
+                  onOpen={() => void window.gear.instances.open(instance.id, 'shaderpacks')}
+                  onRefresh={() => void loadFiles('shaderpacks')}
+                />
+              </div>
+            )}
+
+            {tab === 'worlds' && (
+              <div className="flex flex-col gap-5">
+                <section>
+                  <SectionHeader
+                    title="Mundos"
+                    description={`${worlds.length} mundo${worlds.length === 1 ? '' : 's'}`}
+                    icon={Globe}
+                    actions={
+                      <>
+                        <button
+                          onClick={() => void loadWorlds()}
+                          className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                        >
+                          <RefreshCw size={12} />
+                        </button>
+                        <button
+                          onClick={() => void window.gear.instances.open(instance.id, 'saves')}
+                          className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                        >
+                          <FolderOpen size={12} />
+                          Carpeta
+                        </button>
+                      </>
+                    }
+                  />
+                  {worlds.length === 0 ? (
+                    <Empty
+                      icon={Globe}
+                      text="Todavía no hay mundos en esta instancia."
+                    />
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {worlds.map((world) => (
+                        <div
+                          key={world.path}
+                          className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5 transition hover:border-emerald-400/30 hover:bg-white/[0.05]"
+                        >
+                          <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/30">
+                            {world.icon ? (
+                              <img
+                                src={world.icon}
+                                alt={world.name}
+                                className="h-full w-full object-cover [image-rendering:pixelated]"
+                              />
+                            ) : (
+                              <Globe size={17} className="text-emerald-300/60" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[11.5px] font-semibold text-white/80">
+                              {world.name}
+                            </p>
+                            <p className="text-[9.5px] text-white/30">Mundo de Minecraft</p>
+                          </div>
+                          <button
+                            onClick={() => void window.gear.app.openPath(world.path)}
+                            className="rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                            title="Abrir mundo"
+                          >
+                            <FolderOpen size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section>
+                  <SectionHeader
+                    title="Backups de mundos"
+                    description="Restaurar crea antes una copia automática."
+                    icon={Archive}
+                    actions={
+                      <button
+                        onClick={() => void createBackup()}
+                        disabled={busy === 'backup'}
+                        className="btn btn-primary px-3 py-1.5 text-[10.5px]"
+                      >
+                        {busy === 'backup' ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <Archive size={12} />
+                        )}
+                        Crear backup
+                      </button>
+                    }
+                  />
+                  {backups.length === 0 ? (
+                    <Empty icon={Archive} text="Sin backups todavía." />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {backups.map((backup) => (
+                        <div
+                          key={backup.name}
+                          className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2"
+                        >
+                          <Archive size={13} className="shrink-0 text-[var(--accent)]/70" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[11px] text-white/70">{backup.name}</p>
+                            <p className="text-[9.5px] text-white/30">
+                              {new Date(backup.createdAt).toLocaleString()} ·{' '}
+                              {formatBytes(backup.size)}
+                            </p>
+                          </div>
+                          {confirmRestore === backup.name ? (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                onClick={() => void restoreBackup(backup.name)}
+                                disabled={busy === 'restore'}
+                                className="btn btn-danger px-2 py-1 text-[9.5px]"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                onClick={() => setConfirmRestore(null)}
+                                className="text-[9.5px] text-white/35 hover:text-white"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                onClick={() => setConfirmRestore(backup.name)}
+                                className="rounded-lg px-2 py-1 text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10"
+                              >
+                                Restaurar
+                              </button>
+                              <button
+                                onClick={() => void deleteBackup(backup.name)}
+                                className="rounded-lg p-1 text-white/30 hover:text-rose-300"
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {tab === 'screenshots' && (
+              <section>
+                <SectionHeader
+                  title="Capturas"
+                  description={`${screenshots.length} imagen${screenshots.length === 1 ? '' : 'es'}`}
+                  icon={Camera}
+                  actions={
+                    <>
+                      <button
+                        onClick={() => void loadScreenshots()}
+                        className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                      >
+                        <RefreshCw size={12} />
+                      </button>
+                      <button
+                        onClick={() => void window.gear.instances.open(instance.id, 'screenshots')}
+                        className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                      >
+                        <FolderOpen size={12} />
+                        Carpeta
+                      </button>
+                    </>
+                  }
+                />
+                {screenshots.length === 0 ? (
+                  <Empty icon={ImageIcon} text="No hay capturas todavía." />
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    {screenshots.map((shot) => (
+                      <button
+                        key={shot.name}
+                        onClick={() => void window.gear.instances.open(instance.id, 'screenshots')}
+                        className="group relative overflow-hidden rounded-lg border border-white/[0.07] bg-black/20 text-left"
+                        title={shot.name}
+                      >
+                        <img
+                          src={shot.dataUrl}
+                          alt={shot.name}
+                          className="aspect-video w-full object-cover transition group-hover:scale-[1.03]"
+                        />
+                        <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-4 text-[9px] text-white/60">
+                          {shot.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {tab === 'logs' && (
+              <section className="flex flex-col gap-2">
+                <SectionHeader
+                  title="Log del juego"
+                  description={log ? `${log.name} · ${formatBytes(log.size)}` : 'Sin logs todavía'}
+                  icon={ScrollText}
+                  actions={
+                    <>
+                      <button
+                        onClick={() => void loadLog()}
+                        className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                      >
+                        <RefreshCw size={12} />
+                      </button>
+                      <button
+                        onClick={() => void window.gear.instances.open(instance.id, 'logs')}
+                        className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]"
+                      >
+                        <FolderOpen size={12} />
+                        Carpeta
+                      </button>
+                    </>
+                  }
+                />
+                {log ? (
+                  <pre className="max-h-[54vh] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-[10px] leading-relaxed text-white/55">
+                    {log.content || '(vacío)'}
+                  </pre>
+                ) : (
+                  <Empty icon={ScrollText} text="Abre el juego una vez para generar logs/latest.log." />
+                )}
+              </section>
+            )}
+          </div>
+        </div>
       </div>
     </Modal>
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }): ReactElement {
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  tone
+}: {
+  icon: LucideIcon
+  label: string
+  value: string
+  tone: string
+}): ReactElement {
   return (
     <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-3">
-      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-white/30">{label}</p>
-      <p className="mt-1 truncate text-[12px] font-medium text-white/75" title={value}>
+      <div className="flex items-center gap-1.5">
+        <Icon size={12} className={tone} />
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-white/30">{label}</p>
+      </div>
+      <p className="mt-1.5 truncate text-[12.5px] font-semibold text-white/80" title={value}>
         {value}
       </p>
     </div>
   )
 }
 
-function FileSection({
+function QuickCard({
+  icon: Icon,
+  title,
+  description,
+  onClick
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+  onClick: () => void
+}): ReactElement {
+  return (
+    <button
+      onClick={onClick}
+      className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-left transition hover:border-[var(--accent)]/30 hover:bg-white/[0.05]"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+        <Icon size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11.5px] font-semibold text-white/80">{title}</span>
+        <span className="block truncate text-[10px] text-white/30">{description}</span>
+      </span>
+    </button>
+  )
+}
+
+function SectionHeader({
+  title,
+  description,
+  icon: Icon,
+  actions
+}: {
+  title: string
+  description: string
+  icon: LucideIcon
+  actions?: ReactNode
+}): ReactElement {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/[0.05] text-white/40">
+          <Icon size={13} />
+        </span>
+        <div>
+          <h3 className="text-[12.5px] font-semibold text-white/80">{title}</h3>
+          <p className="text-[10px] text-white/30">{description}</p>
+        </div>
+      </div>
+      {actions && <div className="flex gap-1.5">{actions}</div>}
+    </div>
+  )
+}
+
+function Empty({ icon: Icon, text }: { icon: LucideIcon; text: string }): ReactElement {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-white/10 py-8 text-center">
+      <Icon size={20} className="text-white/20" />
+      <p className="text-[11px] text-white/30">{text}</p>
+    </div>
+  )
+}
+
+function FileList({
   title,
   description,
   files,
+  type,
+  icons,
   busy,
   onToggle,
   onRemove,
@@ -610,10 +832,11 @@ function FileSection({
   onOpen,
   onRefresh
 }: {
-  type: InstanceContentType
   title: string
   description: string
   files: InstanceFile[]
+  type: InstanceContentType
+  icons: Record<string, ModIconInfo>
   busy: string | null
   onToggle: (file: InstanceFile) => void
   onRemove: (file: InstanceFile) => void
@@ -622,60 +845,76 @@ function FileSection({
   onRefresh: () => void
 }): ReactElement {
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-[12.5px] font-semibold text-white/80">{title}</h3>
-          <p className="text-[10.5px] text-white/30">{description}</p>
-        </div>
-        <div className="flex gap-1.5">
-          <button onClick={onRefresh} className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]">
-            <RefreshCw size={12} />
-          </button>
-          <button onClick={onOpen} className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]">
-            <FolderOpen size={12} />
-            Carpeta
-          </button>
-          <button onClick={onAdd} className="btn btn-primary px-3 py-1.5 text-[10.5px]">
-            <Plus size={12} />
-            Añadir
-          </button>
-        </div>
-      </div>
+    <section>
+      <SectionHeader
+        title={title}
+        description={description}
+        icon={type === 'mods' ? Package : type === 'shaderpacks' ? Sparkles : Layers}
+        actions={
+          <>
+            <button onClick={onRefresh} className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]">
+              <RefreshCw size={12} />
+            </button>
+            <button onClick={onOpen} className="btn btn-ghost px-2.5 py-1.5 text-[10.5px]">
+              <FolderOpen size={12} />
+              Carpeta
+            </button>
+            <button onClick={onAdd} className="btn btn-primary px-3 py-1.5 text-[10.5px]">
+              <Plus size={12} />
+              Añadir
+            </button>
+          </>
+        }
+      />
 
       {files.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-white/10 py-6 text-center text-[11px] text-white/30">
-          No hay archivos todavía. Pulsa «Añadir» para buscar en Modrinth.
-        </p>
+        <Empty
+          icon={type === 'mods' ? Package : Layers}
+          text="No hay archivos todavía. Pulsa «Añadir» para buscar en Modrinth."
+        />
       ) : (
         <div className="flex flex-col gap-1.5">
-          {files.map((file) => (
-            <div
-              key={file.name}
-              className={cn(
-                'flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2',
-                !file.enabled && 'opacity-50'
-              )}
-            >
-              <FileText size={14} className="shrink-0 text-white/35" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11.5px] text-white/75">{file.name}</p>
-                <p className="text-[9.5px] text-white/30">{formatBytes(file.size)}</p>
-              </div>
-              {busy === file.name ? (
-                <Loader2 size={14} className="animate-spin text-[var(--accent)]" />
-              ) : (
-                <Toggle checked={file.enabled} onChange={() => onToggle(file)} />
-              )}
-              <button
-                onClick={() => onRemove(file)}
-                className="rounded-lg p-1.5 text-white/25 transition hover:bg-rose-500/10 hover:text-rose-300"
-                title="Eliminar"
+          {files.map((file) => {
+            const info = type === 'mods' ? icons[file.name] : undefined
+            const icon = file.icon || info?.iconUrl
+            return (
+              <div
+                key={file.name}
+                className={cn(
+                  'flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 transition hover:bg-white/[0.05]',
+                  !file.enabled && 'opacity-45'
+                )}
               >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
+                <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-black/25">
+                  {icon ? (
+                    <img src={icon} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Package size={16} className="text-white/30" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[11.5px] font-semibold text-white/80">
+                    {info?.title || prettyName(file.name)}
+                  </p>
+                  <p className="truncate text-[9.5px] text-white/30">
+                    {file.name} · {formatBytes(file.size)}
+                  </p>
+                </div>
+                {busy === file.name ? (
+                  <Loader2 size={14} className="animate-spin text-[var(--accent)]" />
+                ) : (
+                  <Toggle checked={file.enabled} onChange={() => onToggle(file)} />
+                )}
+                <button
+                  onClick={() => onRemove(file)}
+                  className="rounded-lg p-1.5 text-white/25 transition hover:bg-rose-500/10 hover:text-rose-300"
+                  title="Eliminar"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            )
+          })}
         </div>
       )}
     </section>

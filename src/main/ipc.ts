@@ -12,6 +12,7 @@ import {
   directorySize,
   duplicateInstance,
   exportInstance,
+  getModIcons,
   importInstance,
   listBackups,
   listInstanceFiles,
@@ -419,6 +420,10 @@ export function registerIpc(): void {
 
   ipcMain.handle('instances:screenshots', async (_event, rawId) =>
     listScreenshots(parseInput(idSchema, rawId))
+  )
+
+  ipcMain.handle('instances:modIcons', async (_event, rawId) =>
+    getModIcons(parseInput(idSchema, rawId))
   )
 
   ipcMain.handle('instances:export', async (_event, rawId) => {

@@ -10,6 +10,7 @@ import type {
   InstanceContentType,
   InstanceFile,
   InstanceLog,
+  ModIconInfo,
   JavaInfo,
   LaunchLogLine,
   LoaderType,
@@ -116,6 +117,7 @@ export interface GearApi {
     removeFile(id: string, type: InstanceContentType, fileName: string): Promise<void>
     log(id: string): Promise<InstanceLog | null>
     screenshots(id: string): Promise<ScreenshotInfo[]>
+    modIcons(id: string): Promise<Record<string, ModIconInfo>>
     mods(id: string): Promise<ModFile[]>
     toggleMod(id: string, fileName: string): Promise<void>
     removeMod(id: string, fileName: string): Promise<void>

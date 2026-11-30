@@ -1,4 +1,5 @@
-import { promises as fs } from 'node:fs'
+import { promises as fs, createReadStream } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join, sep } from 'node:path'
 import AdmZip from 'adm-zip'
 import { nativeImage } from 'electron'
@@ -15,6 +16,7 @@ import type {
   InstanceLog,
   LoaderType,
   ModFile,
+  ModIconInfo,
   ScreenshotInfo,
   WorldInfo,
   CreateInstanceInput
@@ -271,7 +273,14 @@ export async function listWorlds(id: string): Promise<WorldInfo[]> {
     const path = join(savesDir, entry.name)
     try {
       await fs.access(join(path, 'level.dat'))
-      worlds.push({ name: entry.name, path })
+      let icon: string | undefined
+      try {
+        const png = await fs.readFile(join(path, 'icon.png'))
+        if (png.length <= 512 * 1024) icon = `data:image/png;base64,${png.toString('base64')}`
+      } catch {
+        /* mundo sin icono */
+      }
+      worlds.push({ name: entry.name, path, icon })
     } catch {
       /* not a world */
     }
@@ -397,11 +406,24 @@ export async function listInstanceFiles(
     const lower = entry.name.toLowerCase()
     if (!/\.(jar|zip)(\.disabled)?$/.test(lower)) continue
     const stat = await fs.stat(join(dir, entry.name))
+    let icon: string | undefined
+    if (type !== 'mods') {
+      try {
+        const zip = new AdmZip(join(dir, entry.name))
+        const png = zip.getEntry('pack.png')
+        if (png && png.header.size > 0 && png.header.size <= 512 * 1024) {
+          icon = `data:image/png;base64,${png.getData().toString('base64')}`
+        }
+      } catch {
+        /* sin pack.png */
+      }
+    }
     files.push({
       name: entry.name,
       size: stat.size,
       enabled: !lower.endsWith('.disabled'),
-      modified: stat.mtimeMs
+      modified: stat.mtimeMs,
+      icon
     })
   }
   return files.sort((a, b) => a.name.localeCompare(b.name))
@@ -502,4 +524,86 @@ export async function listScreenshots(id: string, limit = 36): Promise<Screensho
   } catch {
     return []
   }
+}
+
+const modIconCache = new Map<string, ModIconInfo>()
+
+async function fileSha1(path: string): Promise<string> {
+  return await new Promise((resolve, reject) => {
+    const hash = createHash('sha1')
+    const stream = createReadStream(path)
+    stream.on('data', (chunk) => hash.update(chunk))
+    stream.on('end', () => resolve(hash.digest('hex')))
+    stream.on('error', reject)
+  })
+}
+
+/** Busca en Modrinth el nombre e icono de cada mod instalado a partir de su SHA-1. */
+export async function getModIcons(id: string): Promise<Record<string, ModIconInfo>> {
+  const files = await listInstanceFiles(id, 'mods')
+  const result: Record<string, ModIconInfo> = {}
+  const pending: { name: string; hash: string }[] = []
+
+  for (const file of files) {
+    if (!/\.jar(\.disabled)?$/i.test(file.name)) continue
+    try {
+      const hash = await fileSha1(join(instanceDir(id), 'mods', file.name))
+      const cached = modIconCache.get(hash)
+      if (cached) result[file.name] = cached
+      else pending.push({ name: file.name, hash })
+    } catch {
+      /* archivo bloqueado */
+    }
+  }
+  if (pending.length === 0) return result
+
+  try {
+    const versionsResponse = await fetch('https://api.modrinth.com/v2/version_files', {
+      method: 'POST',
+      headers: { 'User-Agent': 'GearLauncher/0.6', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        hashes: pending.map((item) => item.hash),
+        algorithm: 'sha1'
+      })
+    })
+    if (!versionsResponse.ok) return result
+    const versions = (await versionsResponse.json()) as Record<
+      string,
+      { project_id?: string } | undefined
+    >
+    const ids = Array.from(
+      new Set(
+        Object.values(versions)
+          .map((version) => version?.project_id)
+          .filter((value): value is string => Boolean(value))
+      )
+    )
+    if (ids.length === 0) return result
+
+    const projectsResponse = await fetch(
+      `https://api.modrinth.com/v2/projects?ids=${encodeURIComponent(JSON.stringify(ids))}`,
+      { headers: { 'User-Agent': 'GearLauncher/0.6' } }
+    )
+    if (!projectsResponse.ok) return result
+    const projects = (await projectsResponse.json()) as {
+      id: string
+      title: string
+      icon_url?: string
+    }[]
+    const byId = new Map(projects.map((project) => [project.id, project]))
+
+    for (const item of pending) {
+      const version = versions[item.hash]
+      const project = version?.project_id ? byId.get(version.project_id) : undefined
+      const info: ModIconInfo = project
+        ? { title: project.title, iconUrl: project.icon_url }
+        : { title: item.name.replace(/\.jar(\.disabled)?$/i, '') }
+      result[item.name] = info
+      if (project) modIconCache.set(item.hash, info)
+    }
+  } catch {
+    /* sin conexión: se usan iconos genéricos */
+  }
+
+  return result
 }

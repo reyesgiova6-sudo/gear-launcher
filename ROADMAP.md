@@ -52,7 +52,13 @@ Las mejoras se publican por lotes. **0.3.0** ya está completo; lo siguiente va 
 - [x] Capturas y logs dentro del launcher.
 - [x] Notas por instancia.
 
-## 0.6.0 — Lote 4
+## 0.6.0 — completado
+
+- [x] **Panel lateral** con iconos y contadores en la ventana de instancia.
+- [x] **Iconos reales** de mods (Modrinth), resource packs/shaders (`pack.png`) y mundos (`icon.png`).
+- [x] Banner de instancia, tarjetas de resumen y accesos rápidos.
+
+## 0.7.0 — Lote 5
 
 - [ ] **Modo extremo**: cerrar GEAR al jugar y reabrir al salir con un vigilante ligero.
 - [ ] **Virtualizar listas** y cachear iconos/avatares en disco.

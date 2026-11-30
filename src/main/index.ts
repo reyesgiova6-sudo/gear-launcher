@@ -93,8 +93,10 @@ function createWindow(): BrowserWindow {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools()
   })
 
-  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
-    if (level >= 2) console.log(`[renderer:${level}]`, message, `${sourceId}:${line}`)
+  win.webContents.on('console-message', (event) => {
+    if (event.level === 'error') {
+      console.log(`[renderer:error]`, event.message, `${event.sourceId}:${event.lineNumber}`)
+    }
   })
 
   win.webContents.on('render-process-gone', (_event, details) => {
@@ -493,7 +495,15 @@ async function runScreenshot(): Promise<void> {
   onGameStatus((status) => mainWindow?.webContents.send('game:status', status))
 
   await new Promise<void>((resolve) => {
-    mainWindow?.webContents.once('did-finish-load', () => resolve())
+    let done = false
+    const finish = (): void => {
+      if (done) return
+      done = true
+      resolve()
+    }
+    mainWindow?.webContents.once('did-finish-load', finish)
+    if (mainWindow && !mainWindow.webContents.isLoading()) finish()
+    setTimeout(finish, 15_000)
   })
 
   const previews = join(

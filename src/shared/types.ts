@@ -130,6 +130,7 @@ export interface InstanceFile {
   size: number
   enabled: boolean
   modified: number
+  icon?: string
 }
 
 export interface ScreenshotInfo {
@@ -144,6 +145,11 @@ export interface InstanceLog {
   content: string
   size: number
   modified: number
+}
+
+export interface ModIconInfo {
+  title?: string
+  iconUrl?: string
 }
 
 export interface UpdateInfo {
@@ -212,6 +218,7 @@ export interface ModFile {
 export interface WorldInfo {
   name: string
   path: string
+  icon?: string
 }
 
 export type ContentType = 'mod' | 'resourcepack' | 'shader' | 'datapack' | 'modpack'
