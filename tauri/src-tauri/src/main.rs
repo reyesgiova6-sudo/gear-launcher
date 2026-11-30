@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -174,6 +176,52 @@ fn app_info() -> serde_json::Value {
 }
 
 #[tauri::command]
+fn get_hero_image(id: String) -> Result<Option<String>, String> {
+    let config = read_config()?;
+    let root = content_root(&config);
+    let dir = root.join("instances").join(&id).join("screenshots");
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(_) => return Ok(None),
+    };
+
+    let mut newest: Option<(std::time::SystemTime, PathBuf, String)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .map(|value| value.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let mime = if name.ends_with(".png") {
+            "image/png"
+        } else if name.ends_with(".jpg") || name.ends_with(".jpeg") {
+            "image/jpeg"
+        } else {
+            continue;
+        };
+        let modified = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        if newest.as_ref().map(|(time, _, _)| modified > *time).unwrap_or(true) {
+            newest = Some((modified, path, mime.to_string()));
+        }
+    }
+
+    let Some((_, path, mime)) = newest else {
+        return Ok(None);
+    };
+    let bytes = fs::read(&path).map_err(|error| error.to_string())?;
+    if bytes.len() > 6 * 1024 * 1024 {
+        return Ok(None);
+    }
+    Ok(Some(format!("data:{mime};base64,{}", BASE64.encode(bytes))))
+}
+
+#[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     let mut command = Command::new("explorer.exe");
     command.arg(path);
@@ -225,13 +273,36 @@ fn launch_instance(id: String) -> Result<String, String> {
     Ok(format!("Minecraft lanzado desde Rust · PID {}", child.id()))
 }
 
+#[tauri::command]
+fn window_minimize(window: tauri::Window) {
+    let _ = window.minimize();
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: tauri::Window) {
+    if window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
+    } else {
+        let _ = window.maximize();
+    }
+}
+
+#[tauri::command]
+fn window_close(window: tauri::Window) {
+    let _ = window.close();
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_instances,
+            get_hero_image,
             app_info,
             open_folder,
-            launch_instance
+            launch_instance,
+            window_minimize,
+            window_toggle_maximize,
+            window_close
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar GEAR Rust");

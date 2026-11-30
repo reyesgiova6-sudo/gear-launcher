@@ -7,52 +7,102 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="shell">
-      <header class="topbar">
-        <div class="brand">
-          <div class="logo">G</div>
-          <div>
-            <div class="brand-name">GEAR <span>RUST</span></div>
-            <div class="brand-sub">PoC · Tauri 2 + backend Rust</div>
-          </div>
+    <div class="app">
+      <header class="titlebar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <div class="logo-mark">G</div>
+          <div class="brand-word">GEAR <span>RUST</span></div>
         </div>
-        <div class="badges">
-          <span class="badge">Rust + WebView2</span>
-          <span class="badge badge-muted" id="instance-count">— instancias</span>
+
+        <nav class="nav">
+          <button class="nav-item active" data-view="home">Inicio</button>
+          <button class="nav-item" data-view="instances">Instancias</button>
+          <button class="nav-item" data-view="settings">Ajustes</button>
+        </nav>
+
+        <div class="titlebar-right">
+          <span class="pill">Tauri 2</span>
+          <button class="win-btn" id="win-min" title="Minimizar">–</button>
+          <button class="win-btn" id="win-max" title="Maximizar">□</button>
+          <button class="win-btn close" id="win-close" title="Cerrar">✕</button>
         </div>
       </header>
 
-      <main>
-        <section class="hero">
-          <div>
-            <p class="eyebrow">MISMA CONFIGURACIÓN · OTRO MOTOR</p>
-            <h1>Tus instancias, sin Electron.</h1>
-            <p class="hero-sub">
-              Este PoC lee <code>%APPDATA%\GEAR\config.json</code>, muestra tus instancias y lanza
-              Minecraft desde Rust. GEAR 1.x prepara el plan de lanzamiento y Rust ejecuta Java.
-            </p>
+      <main class="stage">
+        <section class="hero" id="hero">
+          <div class="hero-bg" id="hero-bg"></div>
+          <div class="hero-shade"></div>
+          <div class="hero-glow" id="hero-glow"></div>
+          <div class="hero-emoji" id="hero-emoji">🔥</div>
+
+          <div class="hero-content">
+            <p class="eyebrow">INSTANCIA ACTIVA</p>
+            <h1 id="hero-title">Cargando…</h1>
+            <div class="hero-meta" id="hero-meta"></div>
+            <div class="hero-actions">
+              <button class="launch" id="hero-play">
+                <span class="play-tri">▶</span>
+                Jugar
+              </button>
+              <button class="round" id="hero-folder" title="Abrir carpeta">📁</button>
+              <button class="round" id="hero-settings" title="Ajustes">⚙</button>
+            </div>
           </div>
-          <div class="hero-metrics">
-            <div><strong id="metric-instances">0</strong><span>instancias</span></div>
-            <div><strong>~8 MB</strong><span>binario Rust</span></div>
-            <div><strong>0 MB</strong><span>Node/Chromium</span></div>
+
+          <div class="hero-side">
+            <span class="hero-badge" id="hero-group">GEAR Rust</span>
+            <span class="hero-hint">Última captura como fondo</span>
           </div>
         </section>
 
-        <div class="section-head">
-          <h2>Instancias</h2>
-          <button id="refresh" class="btn">Recargar</button>
-        </div>
-
-        <section id="grid" class="grid">
-          <div class="empty">Leyendo tu configuración…</div>
+        <section class="library">
+          <div class="library-head">
+            <div>
+              <h2>Tus instancias</h2>
+              <p id="library-sub">Leyendo config.json…</p>
+            </div>
+            <button class="ghost" id="refresh">Recargar</button>
+          </div>
+          <div class="cards" id="cards"></div>
         </section>
       </main>
 
-      <footer>
+      <footer class="statusbar">
         <span id="data-root">—</span>
         <span id="status">Listo</span>
       </footer>
+
+      <div class="settings-panel" id="settings-panel">
+        <div class="settings-card">
+          <div class="settings-head">
+            <h2>Ajustes del PoC</h2>
+            <button class="win-btn" id="settings-close">✕</button>
+          </div>
+          <p class="settings-lead">
+            Este PoC usa el mismo <code>config.json</code> y las mismas instancias que GEAR 1.x.
+            La interfaz completa se irá portando a React sobre Tauri.
+          </p>
+          <div class="setting-row">
+            <span>Datos</span>
+            <code id="settings-data">—</code>
+          </div>
+          <div class="setting-row">
+            <span>Motor</span>
+            <code>Rust + Tauri 2 · WebView2</code>
+          </div>
+          <div class="setting-row">
+            <span>Lanzamiento</span>
+            <code>Plan exportado por GEAR 1.x</code>
+          </div>
+          <div class="settings-actions">
+            <button class="ghost" id="settings-open-data">Abrir carpeta de datos</button>
+            <button class="ghost" id="settings-reload">Recargar instancias</button>
+          </div>
+          <p class="settings-note">
+            La firma de código se gestionará con SignPath Foundation, igual que OneLauncher.
+          </p>
+        </div>
+      </div>
     </div>
     <script src="main.js"></script>
   </body>
